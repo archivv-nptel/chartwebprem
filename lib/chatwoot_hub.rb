@@ -6,6 +6,10 @@ class ChatwootHub
     DEFAULT_BASE_URL
   end
 
+  def self.disabled?
+    ActiveModel::Type::Boolean.new.cast(ENV.fetch('DISABLE_TELEMETRY', 'true')) != false
+  end
+
   def self.ping_url
     "#{base_url}/ping"
   end
@@ -83,10 +87,12 @@ class ChatwootHub
   end
 
   def self.sync_with_hub(refresh_billing: false)
+    return if disabled?
+
     begin
       info = instance_config
       info[:refresh_billing] = true if refresh_billing
-      info = info.merge(instance_metrics) unless ENV['DISABLE_TELEMETRY']
+      info = info.merge(instance_metrics)
       response = RestClient.post(ping_url, info.to_json, { content_type: :json, accept: :json })
       parsed_response = JSON.parse(response)
     rescue *ExceptionList::REST_CLIENT_EXCEPTIONS => e
@@ -98,6 +104,8 @@ class ChatwootHub
   end
 
   def self.register_instance(company_name, owner_name, owner_email)
+    return if disabled?
+
     info = { company_name: company_name, owner_name: owner_name, owner_email: owner_email, subscribed_to_mailers: true }
     RestClient.post(registration_url, info.merge(instance_config).to_json, { content_type: :json, accept: :json })
   rescue *ExceptionList::REST_CLIENT_EXCEPTIONS => e
@@ -115,12 +123,14 @@ class ChatwootHub
   end
 
   def self.send_push_with_response(fcm_options)
+    return if disabled?
+
     info = { fcm_options: fcm_options }
     RestClient.post(push_notification_url, info.merge(instance_config).to_json, { content_type: :json, accept: :json })
   end
 
   def self.emit_event(event_name, event_data)
-    return if ENV['DISABLE_TELEMETRY']
+    return if disabled?
 
     info = { event_name: event_name, event_data: event_data }
     RestClient.post(events_url, info.merge(instance_config).to_json, { content_type: :json, accept: :json })

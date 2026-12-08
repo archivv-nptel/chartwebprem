@@ -167,6 +167,7 @@ const connectChannel = channel => {
             <span>
               {{ t('ONBOARDING_INBOX_SETUP.META_RESTRICTION.MESSAGE') }}
               <a
+                v-if="META_RESTRICTION_STATUS_URL"
                 :href="META_RESTRICTION_STATUS_URL"
                 class="link underline"
                 rel="noopener noreferrer nofollow"

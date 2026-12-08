@@ -14,6 +14,8 @@ services:
     stdin_open: true
     image: chatwoot:development
     env_file: .env
+    environment:
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
 
   rails:
     <<: *base
@@ -40,6 +42,7 @@ services:
       - VITE_DEV_SERVER_HOST=vite
       - NODE_ENV=development
       - RAILS_ENV=development
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
     entrypoint: docker/entrypoints/rails.sh
     command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
 
@@ -59,6 +62,7 @@ services:
     environment:
       - NODE_ENV=development
       - RAILS_ENV=development
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
 
   vite:
@@ -79,6 +83,7 @@ services:
       - VITE_DEV_SERVER_HOST=0.0.0.0
       - NODE_ENV=development
       - RAILS_ENV=development
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
     entrypoint: docker/entrypoints/vite.sh
     command: bin/vite dev
 

@@ -8,6 +8,20 @@ describe Notification::PushNotificationService do
   let(:fcm_service_double) { instance_double(Notification::FcmService, fcm_client: fcm_double) }
 
   describe '#perform' do
+    context 'when Hub services are disabled' do
+      it 'does not forward mobile push notifications to the Hub' do
+        with_modified_env DISABLE_TELEMETRY: 'true', ENABLE_PUSH_RELAY_SERVER: 'true' do
+          create(:notification_subscription, :fcm, user: user)
+          allow(GlobalConfigService).to receive(:load).with('FIREBASE_PROJECT_ID', nil).and_return(nil)
+          allow(ChatwootHub).to receive(:send_push)
+
+          described_class.new(notification: notification).perform
+
+          expect(ChatwootHub).not_to have_received(:send_push)
+        end
+      end
+    end
+
     context 'when the push server returns success' do
       before do
         allow(WebPush).to receive(:payload_send).and_return(true)

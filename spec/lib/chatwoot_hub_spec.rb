@@ -1,6 +1,38 @@
 require 'rails_helper'
 
 describe ChatwootHub do
+  around do |example|
+    with_modified_env DISABLE_TELEMETRY: 'false' do
+      example.run
+    end
+  end
+
+  describe 'disabled Hub services' do
+    [nil, '', 'true', '1'].each do |setting|
+      it "does not collect instance data or contact the Hub with DISABLE_TELEMETRY=#{setting.inspect}" do
+        with_modified_env DISABLE_TELEMETRY: setting do
+          allow(RestClient).to receive(:post)
+          allow(described_class).to receive(:instance_config)
+          allow(described_class).to receive(:instance_metrics)
+
+          results = [
+            described_class.sync_with_hub(refresh_billing: true),
+            described_class.register_instance('Acme', 'Owner', 'owner@example.com'),
+            described_class.emit_event('sample_event', {}),
+            described_class.send_push({}),
+            described_class.send_push_with_response({})
+          ]
+
+          expect(results).to eq([nil, nil, nil, nil, nil])
+
+          expect(RestClient).not_to have_received(:post)
+          expect(described_class).not_to have_received(:instance_config)
+          expect(described_class).not_to have_received(:instance_metrics)
+        end
+      end
+    end
+  end
+
   describe '.base_url' do
     it 'uses the static hub url' do
       expect(described_class::DEFAULT_BASE_URL).to eq('https://hub.2.chatwoot.com')
@@ -21,16 +53,6 @@ describe ChatwootHub do
       expect(described_class.sync_with_hub['version']).to eq version
       expect(RestClient).to have_received(:post).with(described_class.ping_url, described_class.instance_config
         .merge(described_class.instance_metrics).to_json, { content_type: :json, accept: :json })
-    end
-
-    it 'will not send instance metrics when telemetry is disabled' do
-      version = '1.1.1'
-      with_modified_env DISABLE_TELEMETRY: 'true' do
-        allow(RestClient).to receive(:post).and_return({ version: version }.to_json)
-        expect(described_class.sync_with_hub['version']).to eq version
-        expect(RestClient).to have_received(:post).with(described_class.ping_url,
-                                                        described_class.instance_config.to_json, { content_type: :json, accept: :json })
-      end
     end
 
     it 'asks hub to refresh billing when requested' do
@@ -81,6 +103,17 @@ describe ChatwootHub do
           .with(described_class.events_url,
                 info.merge(described_class.instance_config).to_json, { content_type: :json, accept: :json })
       end
+    end
+  end
+
+  describe '.send_push_with_response' do
+    it 'preserves push relay requests when the Hub is explicitly enabled' do
+      info = { fcm_options: { token: 'device-token' } }
+      allow(RestClient).to receive(:post).and_return('accepted')
+
+      expect(described_class.send_push_with_response(info[:fcm_options])).to eq('accepted')
+      expect(RestClient).to have_received(:post).with(described_class.push_notification_url,
+                                                      info.merge(described_class.instance_config).to_json, { content_type: :json, accept: :json })
     end
   end
 end

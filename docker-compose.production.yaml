@@ -2,7 +2,11 @@ version: '3'
 
 services:
   base: &base
-    image: chatwoot/chatwoot:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: ghcr.io/archivv-nptel/chartwebprem:latest
+    pull_policy: build
     env_file: .env ## Change this file for customized env variables
     volumes:
       - storage_data:/app/storage
@@ -18,6 +22,7 @@ services:
       - NODE_ENV=production
       - RAILS_ENV=production
       - INSTALLATION_ENV=docker
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     restart: always
@@ -31,6 +36,7 @@ services:
       - NODE_ENV=production
       - RAILS_ENV=production
       - INSTALLATION_ENV=docker
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
     command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
     restart: always
 
