@@ -35,17 +35,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
 
       - name: Run PR Evidence Validator Unit Tests
         run: node --test scripts/ci/verify-pr-evidence.test.mjs
 
       - name: Validate Diff Against Security & Quality Policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff "origin/${{ github.base_ref }}...HEAD" > /tmp/pr.diff
-          else
-            git diff HEAD~1..HEAD > /tmp/pr.diff || true
+          set -eo pipefail
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > /tmp/pr.md
+            node scripts/ci/verify-pr-evidence.mjs --pr-body /tmp/pr.md
           fi
           node scripts/ci/verify-pr-evidence.mjs --diff /tmp/pr.diff
 
@@ -53,6 +57,22 @@ jobs:
     name: ChartWebPrem Verification Gate
     runs-on: ubuntu-24.04
     needs: [policy]
+    timeout-minutes: 30
+    env:
+      RAILS_ENV: test
+      POSTGRES_HOST: 127.0.0.1
+      REDIS_URL: redis://127.0.0.1:6379/1
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     permissions:
       contents: read
     steps:
@@ -67,30 +87,27 @@ jobs:
           persist-credentials: false
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@44511735964ccb71245e7e55f725395be90bc5a9 # v1.257.0
+        uses: ruby/setup-ruby@44511735964dcb71245e7e55f72539531f7bc0eb # v1.257.0
         with:
-          ruby-version: '3.4'
-          bundler-cache: false
+          bundler-cache: true
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
 
-      - name: Install RSpec and RuboCop for Standalone Verification
-        run: gem install rspec rubocop --no-document
+      - name: Prepare the Rails test database
+        run: bundle exec rails db:create db:schema:load
 
-      - name: Run RuboCop on ChartWebPrem Production Modules
+      - name: Lint foundation files with the locked plugins
         run: |
-          FILES=$(git ls-files 'lib/chartwebprem/*.rb' 'lib/chartwebprem/**/*.rb' 'app/models/chartwebprem/*.rb' 'app/controllers/api/v2/chartwebprem/*.rb' 'spec/lib/chartwebprem/**/*.rb' 'spec/controllers/api/v2/chartwebprem/**/*.rb')
-          if [ -n "$FILES" ]; then
-            rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude $FILES
-          fi
+          git ls-files -z 'lib/chartwebprem*.rb' 'app/models/chartwebprem/*.rb' \
+            'app/controllers/api/v2/chartwebprem/*.rb' 'spec/lib/chartwebprem/*.rb' \
+            'spec/controllers/api/v2/chartwebprem/*.rb' 'db/migrate/*_create_chartwebprem*.rb' 'config/routes.rb' |
+            xargs -0 bundle exec rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude
 
-      - name: Run RSpec Verification Suite with JSON Report
+      - name: Run the foundation against Rails and PostgreSQL
         run: |
-          SPECS=$(git ls-files 'spec/lib/chartwebprem/**/*_spec.rb' 'spec/controllers/api/v2/chartwebprem/**/*_spec.rb')
-          rspec $SPECS --format documentation --format json --out /tmp/rspec-report.json
-
-      - name: Enforce Fail-Closed Test Report Gate
-        run: node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/rspec-report.json
+          bundle exec rspec spec/lib/chartwebprem spec/controllers/api/v2/chartwebprem \
+            --format documentation --format json --out /tmp/rspec-report.json
+          node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/rspec-report.json

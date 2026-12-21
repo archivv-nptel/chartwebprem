@@ -58,7 +58,7 @@ export function validatePrBody(bodyText) {
     errors.push('PR body is missing or too short');
     return errors;
   }
-  if (/\b(?:Closes|Fixes)\s+#(?:1|2)\b/i.test(bodyText)) {
+  if (/\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+(?:archivv-nptel\/chartwebprem)?#(?:1|2)\b/i.test(bodyText)) {
     errors.push('PR body must not auto-close master tracker #1 or #2 (use Part of #N)');
   }
   if (!/Verification Evidence/i.test(bodyText)) {
@@ -72,8 +72,8 @@ export function validatePrBody(bodyText) {
 
 export function validateDiff(diffText) {
   const errors = [];
-  if (typeof diffText !== 'string') {
-    errors.push('Diff content must be a string');
+  if (typeof diffText !== 'string' || !diffText.trim()) {
+    errors.push('Diff content must be a nonempty string');
     return errors;
   }
   let currentFile = '';
@@ -112,40 +112,26 @@ export function validateTestReport(rawJson) {
     return ['Test report must be a JSON object'];
   }
 
-  // Support RSpec JSON format ({ summary: { example_count, failure_count, pending_count }, examples: [...] })
-  // and generic normalized format ({ passed, failed, skipped, total })
-  if (report.summary && typeof report.summary === 'object') {
-    const total = Number(report.summary.example_count ?? 0);
-    const failed = Number(report.summary.failure_count ?? 0);
-    const pending = Number(report.summary.pending_count ?? 0);
-    const errorsOutside = Number(report.summary.errors_outside_of_examples_count ?? 0);
-
-    if (!Number.isFinite(total) || total <= 0) {
-      errors.push('RSpec test report has 0 examples executed');
-    }
-    if (failed > 0) {
-      errors.push(`RSpec test report has ${failed} failed example(s)`);
-    }
-    if (pending > 0) {
-      errors.push(`RSpec test report has ${pending} pending/skipped example(s)`);
-    }
-    if (errorsOutside > 0) {
-      errors.push(`RSpec test report has ${errorsOutside} error(s) outside of examples`);
-    }
-    return errors;
+  const rspec = report.summary !== undefined;
+  const counts = rspec
+    ? [report.summary?.example_count, report.summary?.failure_count, report.summary?.pending_count,
+       report.summary?.errors_outside_of_examples_count ?? 0]
+    : [report.total ?? report.passed + report.failed + report.skipped, report.failed, report.skipped, 0];
+  if (!counts.every(value => Number.isSafeInteger(value) && value >= 0)) {
+    return ['Test report counts must be nonnegative integers'];
   }
-
-  const total = Number(report.total ?? (Number(report.passed ?? 0) + Number(report.failed ?? 0) + Number(report.skipped ?? 0)));
-  const failed = Number(report.failed ?? 0);
-  const skipped = Number(report.skipped ?? 0);
-  if (!Number.isFinite(total) || total <= 0) {
-    errors.push('Test report has 0 tests executed');
+  const [total, failed, pending, outside] = counts;
+  if (total === 0) errors.push('Test report has 0 examples executed');
+  if (failed > 0) errors.push('Test report has failed examples');
+  if (pending > 0) errors.push('Test report has pending/skipped examples');
+  if (outside > 0) errors.push('Test report has errors outside examples');
+  if (!rspec && report.passed !== total - failed - pending) {
+    errors.push('Inconsistent passing test count');
   }
-  if (failed > 0) {
-    errors.push(`Test report has ${failed} failed test(s)`);
-  }
-  if (skipped > 0) {
-    errors.push(`Test report has ${skipped} skipped test(s)`);
+  if (rspec && report.examples !== undefined &&
+      (!Array.isArray(report.examples) || report.examples.length !== total ||
+       report.examples.some(example => example?.status !== 'passed'))) {
+    errors.push('RSpec example details disagree with a passing summary');
   }
   return errors;
 }

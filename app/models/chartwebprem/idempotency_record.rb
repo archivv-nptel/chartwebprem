@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-module Chartwebprem
-  class IdempotencyRecord < ApplicationRecord
-    self.table_name = 'chartwebprem_idempotency_records'
+class Chartwebprem::IdempotencyRecord < ApplicationRecord
+  self.table_name = 'chartwebprem_idempotency_records'
 
-    validates :tenant_id, :feature_id, :idempotency_key, :response_json, presence: true
-  end
+  validates :tenant_id, :feature_id, :idempotency_key, :state_id, :request_digest, presence: true
 end

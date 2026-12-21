@@ -89,3 +89,18 @@ test('runCli fails closed with missing args and passes with valid files', () => 
   assert.equal(res.ok, true);
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test('rejects malformed and contradictory evidence even with a positive total', () => {
+  for (const report of [
+    { total: 1 },
+    { total: 2, passed: 1, failed: 0, skipped: 0 },
+    { summary: { example_count: 1, failure_count: 'unknown', pending_count: 0 } },
+    { summary: { example_count: 1, failure_count: -1, pending_count: 0 } },
+    { summary: { example_count: 1, failure_count: 0, pending_count: 0 }, examples: [] },
+  ]) {
+    assert.ok(validateTestReport(report).length);
+  }
+  assert.ok(validateDiff('  ').length);
+  assert.ok(validatePrBody('## Verification Evidence\nPR_EVIDENCE_PASSED\nResolves #2').length);
+  assert.deepEqual(validateTestReport({ passed: 3, failed: 0, skipped: 0 }), []);
+});

@@ -2,8 +2,15 @@
 
 class CreateChartwebpremBatch2Tables < ActiveRecord::Migration[7.0]
   def change
+    create_outbox_events
+    create_ai_routing_traces
+  end
+
+  private
+
+  def create_outbox_events
     create_table :chartwebprem_outbox_events, id: :uuid, if_not_exists: true do |t|
-      t.string :tenant_id, null: false
+      t.integer :tenant_id, null: false
       t.string :feature_id, null: false
       t.string :event_type, null: false
       t.string :status, null: false, default: 'pending'
@@ -13,13 +20,16 @@ class CreateChartwebpremBatch2Tables < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
+    add_foreign_key :chartwebprem_outbox_events, :accounts, column: :tenant_id, on_delete: :cascade, if_not_exists: true
     add_index :chartwebprem_outbox_events,
               %i[tenant_id feature_id status],
               name: 'idx_cw_outbox_tenant_feature_status',
               if_not_exists: true
+  end
 
+  def create_ai_routing_traces
     create_table :chartwebprem_ai_routing_traces, id: :uuid, if_not_exists: true do |t|
-      t.string :tenant_id, null: false
+      t.integer :tenant_id, null: false
       t.string :policy_id, null: false
       t.string :selected_model, null: false
       t.float :cost_per_1k, null: false
@@ -30,6 +40,7 @@ class CreateChartwebpremBatch2Tables < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
+    add_foreign_key :chartwebprem_ai_routing_traces, :accounts, column: :tenant_id, on_delete: :cascade, if_not_exists: true
     add_index :chartwebprem_ai_routing_traces,
               %i[tenant_id policy_id created_at],
               name: 'idx_cw_ai_traces_tenant_policy',

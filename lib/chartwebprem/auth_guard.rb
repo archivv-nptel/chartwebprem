@@ -45,10 +45,18 @@ class Chartwebprem::AuthGuard
     principal = resolve_principal(credential)
     return fail_result(401, 'unauthorized', 'Invalid or expired authentication credentials') if principal.nil?
 
-    policy_error = enforce_policy(principal, normalized, requested_tenant_id, required_permission)
-    return policy_error if policy_error
+    authorize(principal, normalized, requested_tenant_id, required_permission)
+  end
 
-    AuthResult.new(ok: true, status: 200, principal: principal, headers: BASE_HEADERS.dup)
+  # Devise and AccessTokenAuthHelper have already verified this request.
+  # Re-read the exact membership to apply the same authorization policy.
+  def authorize_member(headers:, membership:, required_permission:)
+    return fail_result(401, 'unauthorized', 'Missing membership') unless membership
+
+    principal = build_principal(membership.user_id, membership.account_id, 'chatwoot')
+    return fail_result(403, 'forbidden', 'Membership no longer available') unless principal
+
+    authorize(principal, normalize_headers(headers), membership.account_id, required_permission)
   end
 
   def issue_signed_session_token(tenant_id:, actor_id:, roles:, expires_in: 3600, now: Time.now.utc)
@@ -81,6 +89,11 @@ class Chartwebprem::AuthGuard
   end
 
   private
+
+  def authorize(principal, headers, tenant_id, permission)
+    error = enforce_policy(principal, headers, tenant_id, permission)
+    error || AuthResult.new(ok: true, status: 200, principal: principal, headers: BASE_HEADERS.dup)
+  end
 
   def default_signing_secret
     ENV['CHARTWEBPREM_SIGNING_SECRET'].to_s
@@ -116,7 +129,7 @@ class Chartwebprem::AuthGuard
     result = {}
     raw_headers.each do |key, value|
       norm_key = key.to_s.downcase.sub(/^http_/, '').tr('_', '-')
-      result[norm_key] = value.to_s.strip
+      result[norm_key] = value.to_s.strip if SPOOFABLE_HEADERS.include?(norm_key) || %w[authorization api-access-token].include?(norm_key)
     end
     result
   end
@@ -158,7 +171,7 @@ class Chartwebprem::AuthGuard
     return nil if payload['exp'].to_i <= Time.now.utc.to_i
 
     build_principal(payload['actor_id'], payload['tenant_id'], 'signed_session')
-  rescue StandardError
+  rescue ArgumentError, JSON::ParserError
     nil
   end
 
@@ -178,6 +191,7 @@ class Chartwebprem::AuthGuard
   def build_principal(actor_id, tenant_id, auth_method)
     membership = @membership_lookup.call(actor_id: actor_id, tenant_id: tenant_id)
     return nil unless membership
+    return nil unless membership[:actor_id].to_s == actor_id.to_s && membership[:tenant_id].to_s == tenant_id.to_s
 
     roles = Array(membership[:roles]).map { |r| r.to_s.downcase }.reject(&:empty?).uniq
     Principal.new(

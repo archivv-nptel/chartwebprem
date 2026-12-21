@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-module Chartwebprem
-  class ReopenGuard < ApplicationRecord
-    self.table_name = 'chartwebprem_reopen_guards'
+class Chartwebprem::ReopenGuard < ApplicationRecord
+  self.table_name = 'chartwebprem_reopen_guards'
 
-    validates :tenant_id, :ticket_id, :guard_state, presence: true
-  end
+  validates :tenant_id, :ticket_id, :guard_state, presence: true
 end

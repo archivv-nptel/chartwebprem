@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-module Chartwebprem
-  class TroubleshooterTree < ApplicationRecord
-    self.table_name = 'chartwebprem_troubleshooter_trees'
+class Chartwebprem::TroubleshooterTree < ApplicationRecord
+  self.table_name = 'chartwebprem_troubleshooter_trees'
 
-    validates :tenant_id, :tree_name, presence: true
-  end
+  validates :tenant_id, :tree_name, presence: true
 end
