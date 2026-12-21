@@ -89,6 +89,30 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     expect(Chartwebprem::StateRecord.count).to eq(0)
   end
 
+  it 'rejects invalid jsonb keys, nested null bytes and excessive depth before persistence' do
+    deep = 33.times.reduce('end') { |child, _| [child] }
+    [{ "a\0" => 1 }, { nested: ["b\0c"] }, { nested: deep }].each do |invalid|
+      submit(payload.merge(payload: invalid))
+      expect(response).to have_http_status(:bad_request)
+    end
+    expect(Chartwebprem::StateRecord.count).to eq(0)
+    expect(Chartwebprem::IdempotencyRecord.count).to eq(0)
+  end
+
+  it 'returns a retry interval across aliases when the tenant bucket is exhausted' do
+    limiter = Chartwebprem::RuntimePrimitives::TenantRateLimiter.new
+    freeze_time do
+      expect(limiter.allow?(account.id, cost: 120)).to be(true)
+      get path('ts-ai-agent-co-pilot-sidecar'), headers: headers
+      expect(response).to have_http_status(:too_many_requests)
+      expect(response.headers['Retry-After']).to eq('1')
+      expect(response.headers['Cache-Control']).to include('no-store')
+      travel 1.second
+      get path, headers: headers
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   it 'deduplicates equivalent JSON across aliases and rejects changed content, entity or actor' do
     submit
     expect(response).to have_http_status(:created)

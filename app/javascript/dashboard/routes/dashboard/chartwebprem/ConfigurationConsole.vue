@@ -66,12 +66,12 @@ async function load(signal) {
 }
 
 const messages = {
-  400: 'INVALID',
-  401: 'DENIED',
-  403: 'DENIED',
-  404: 'GONE',
-  409: 'CONFLICT',
-  429: 'LIMIT',
+  400: () => t('CW_CONFIG.INVALID'),
+  401: () => t('CW_CONFIG.DENIED'),
+  403: () => t('CW_CONFIG.DENIED'),
+  404: () => t('CW_CONFIG.GONE'),
+  409: () => t('CW_CONFIG.CONFLICT'),
+  429: () => t('CW_CONFIG.LIMIT'),
 };
 
 async function refresh(options) {
@@ -90,14 +90,13 @@ async function refresh(options) {
       await load(signal);
     });
   } catch (e) {
-    const reason = messages[e.status] || 'ERROR';
-    if (reason === 'DENIED') {
+    if (e.status === 401 || e.status === 403) {
       items.value = [];
       catalog.value = [];
       usage.value = 0;
       resetForm();
     }
-    error.value = t(`CW_CONFIG.${reason}`);
+    error.value = messages[e.status]?.() || t('CW_CONFIG.ERROR');
   }
 }
 

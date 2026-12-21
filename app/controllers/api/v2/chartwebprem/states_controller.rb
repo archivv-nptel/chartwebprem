@@ -87,8 +87,29 @@ class Api::V2::Chartwebprem::StatesController < Api::V2::Chartwebprem::BaseContr
   def configuration(body)
     value = body.fetch('payload')
     invalid! unless value.is_a?(Hash) && value.present?
+    validate_json!(value)
 
     ::Chartwebprem::RuntimePrimitives.validate_dag!(nodes: value['nodes'], edges: value['edges']) if value.key?('edges') || value.key?('nodes')
     value
+  end
+
+  # PostgreSQL jsonb rejects U+0000, including in object keys. Apply the
+  # depth bound before hashing or serializing client-supplied structures.
+  def validate_json!(value, depth = 0)
+    invalid! if depth > 32
+    case value
+    when Hash
+      value.each do |key, child|
+        invalid! if key.include?("\0")
+        validate_json!(child, depth + 1)
+      end
+    when Array then value.each { |child| validate_json!(child, depth + 1) }
+    else validate_scalar!(value)
+    end
+  end
+
+  def validate_scalar!(value)
+    invalid! if value.is_a?(String) && value.include?("\0")
+    invalid! if value.is_a?(Float) && !value.finite?
   end
 end

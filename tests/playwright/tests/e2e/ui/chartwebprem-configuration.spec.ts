@@ -29,7 +29,7 @@ test('administrator manages configuration from a dashboard deep link', async ({
   const entry = page.getByRole('listitem').filter({ hasText: name });
   await expect(entry).toContainText('Version 1');
   await entry.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByLabel('Status', { exact: true }).selectOption('degraded');
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('degraded');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(entry).toContainText('Version 2');
   await page.reload();
