@@ -1,0 +1,113 @@
+name: ChartWebPrem Verification Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chartwebprem-verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: ChartWebPrem Policy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Run PR Evidence Validator Unit Tests
+        run: node --test scripts/ci/verify-pr-evidence.test.mjs
+
+      - name: Validate Diff Against Security & Quality Policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eo pipefail
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > /tmp/pr.md
+            node scripts/ci/verify-pr-evidence.mjs --pr-body /tmp/pr.md
+          fi
+          node scripts/ci/verify-pr-evidence.mjs --diff /tmp/pr.diff
+
+  verification_gate:
+    name: ChartWebPrem Verification Gate
+    runs-on: ubuntu-24.04
+    needs: [policy]
+    timeout-minutes: 30
+    env:
+      RAILS_ENV: test
+      POSTGRES_HOST: 127.0.0.1
+      REDIS_URL: redis://127.0.0.1:6379/1
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Prepare the Rails test database
+        run: bundle exec rails db:create db:schema:load
+
+      - name: Lint foundation files with the locked plugins
+        run: |
+          git ls-files -z 'lib/chartwebprem*.rb' 'app/models/chartwebprem/*.rb' \
+            'app/controllers/api/v2/chartwebprem/*.rb' 'spec/lib/chartwebprem/*.rb' \
+            'spec/controllers/api/v2/chartwebprem/*.rb' 'db/migrate/*_create_chartwebprem*.rb' 'config/routes.rb' |
+            xargs -0 bundle exec rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude
+
+      - name: Run the foundation against Rails and PostgreSQL
+        run: |
+          bundle exec rspec spec/lib/chartwebprem spec/controllers/api/v2/chartwebprem \
+            --format documentation --format json --out /tmp/rspec-report.json
+          node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/rspec-report.json

@@ -93,7 +93,7 @@ gem 'rails-i18n', '~> 8.0.2'
 # two-factor authentication
 gem 'devise-two-factor', '>= 5.0.0'
 # authorization
-gem 'jwt', '~> 2.10', '>= 2.10.3'
+gem 'jwt', '~> 3.3', '>= 3.3.1'
 gem 'pundit'
 
 # super admin
@@ -237,7 +237,7 @@ group :development do
   gem 'squasher'
 
   # profiling
-  gem 'rack-mini-profiler', '>= 3.2.0', require: false
+  gem 'rack-mini-profiler', '>= 5.0.2', require: false
   gem 'stackprof'
   # Should install the associated chrome extension to view query logs
   gem 'meta_request', '>= 0.8.3'

@@ -643,6 +643,18 @@ Rails.application.routes.draw do
           end
         end
       end
+      namespace :chartwebprem do
+        get :catalog, to: 'states#catalog'
+        # Scope both paths to the same immutable ID. Never infer a controller from client input.
+        JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|
+          feature.values_at('path', 'alias').each do |slug|
+            resources slug.tr('-', '_'), path: slug, controller: :states,
+                                         only: %i[index show create update destroy], defaults: { feature_id: feature.fetch('id') } do
+              member { get :stream }
+            end
+          end
+        end
+      end
     end
   end
 

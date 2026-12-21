@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+class Chartwebprem::CompositionRoot
+  class MissingSecret < StandardError; end
+
+  def self.signing_secret!
+    secret = ENV['CHARTWEBPREM_SIGNING_SECRET'].to_s
+    raise MissingSecret if secret.strip.bytesize < Chartwebprem::AuthGuard::MIN_SECRET_BYTES
+
+    secret
+  end
+
+  # Call only after Devise or AccessTokenAuthHelper has verified the user,
+  # account access, token entitlements and MFA. Never select a user's first account.
+  def self.build_auth_guard(account:)
+    Chartwebprem::AuthGuard.new(
+      token_lookup: lambda { |raw_token:, **|
+        token = AccessToken.find_by(token: raw_token, owner_type: 'User')
+        { actor_id: token.owner_id, tenant_id: account.id } if token
+      },
+      membership_lookup: lambda { |actor_id:, tenant_id:|
+        next unless account.active? && account.id.to_s == tenant_id.to_s
+
+        member = account.account_users.find_by(user_id: actor_id)
+        { actor_id: member.user_id, tenant_id: member.account_id, roles: [member.role] } if member
+      },
+      signing_secret_provider: method(:signing_secret!)
+    )
+  end
+
+  def self.build_repository(principal:, feature_id:)
+    Chartwebprem::Persistence::ActiveRecordRepository.new(
+      tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id, signing_secret: signing_secret!
+    )
+  end
+end

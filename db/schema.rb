@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_25_100456) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -808,6 +808,386 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_25_100456) do
     t.string "phone_number_health_error", limit: 500
     t.index ["phone_number_health_checked_at"], name: "index_channel_whatsapp_on_phone_number_health_checked_at"
     t.index ["phone_number"], name: "index_channel_whatsapp_on_phone_number", unique: true
+  end
+
+  create_table "chartwebprem_ai_routing_traces", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "policy_id", null: false
+    t.string "selected_model", null: false
+    t.float "cost_per_1k", null: false
+    t.float "router_overhead_ms", null: false
+    t.integer "dlp_redactions_count", default: 0, null: false
+    t.boolean "degraded_fallback", default: false, null: false
+    t.string "trace_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "policy_id", "created_at"], name: "idx_cw_ai_traces_tenant_policy"
+  end
+
+  create_table "chartwebprem_audit_chains", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "feature_id", null: false
+    t.string "actor_id", null: false
+    t.string "action", null: false
+    t.bigint "sequence", null: false
+    t.string "prev_hash", null: false
+    t.string "entry_hash", null: false
+    t.string "signature", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "feature_id", "created_at"], name: "idx_cw_audit_tenant_feature"
+    t.index ["tenant_id", "feature_id", "sequence"], name: "idx_cw_audit_sequence", unique: true
+  end
+
+  create_table "chartwebprem_autonomous_executions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "mcp_tool", null: false
+    t.boolean "pii_redact_before_llm", default: true, null: false
+    t.boolean "cite_kb_required", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "mcp_tool"], name: "idx_cw_autonomous_tenant_tool"
+  end
+
+  create_table "chartwebprem_billing_entitlements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "plan_tier", null: false
+    t.integer "monthly_quota", null: false
+    t.integer "overage_rate_cents_per_1k", default: 250, null: false
+    t.string "status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "plan_tier"], name: "idx_cw_billing_entitlements_tenant_plan"
+  end
+
+  create_table "chartwebprem_citation_guarded_replies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "guard_status", null: false
+    t.decimal "faithfulness_score", precision: 5, scale: 4, null: false
+    t.string "audit_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "guard_status"], name: "idx_cw_citation_tenant_status"
+  end
+
+  create_table "chartwebprem_cobrowse_sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "conversation_id", null: false
+    t.string "r07_replay_url", null: false
+    t.boolean "pii_mask_enforced", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "conversation_id"], name: "idx_cw_cobrowse_tenant_conv"
+  end
+
+  create_table "chartwebprem_collision_locks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "ticket_id", null: false
+    t.string "lock_holder_id", null: false
+    t.bigint "expires_at_epoch", null: false
+    t.string "draft_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "ticket_id"], name: "idx_cw_collision_lock_tenant_ticket"
+  end
+
+  create_table "chartwebprem_comms_delivery_log", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "sender_domain", null: false
+    t.string "recipient_hash", null: false
+    t.string "mta_sts_mode", default: "enforce", null: false
+    t.string "status", default: "enqueued", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "sender_domain"], name: "idx_cw_comms_delivery_tenant_domain"
+  end
+
+  create_table "chartwebprem_deployment_release_meta", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "release_version", null: false
+    t.string "bundle_sha256", null: false
+    t.integer "boot_time_sec", default: 0, null: false
+    t.boolean "air_gapped", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "release_version"], name: "idx_cw_deploy_meta_tenant_version"
+  end
+
+  create_table "chartwebprem_ecosystem_federation_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "peer_org_id", null: false
+    t.string "attestation_hmac", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "peer_org_id"], name: "idx_cw_fed_links_tenant_peer", unique: true
+  end
+
+  create_table "chartwebprem_enterprise_scim_sync", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "provider", null: false
+    t.string "audit_head_hash", null: false
+    t.integer "tuple_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "provider"], name: "idx_cw_scim_sync_tenant_provider"
+  end
+
+  create_table "chartwebprem_experiment_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "flag_key", null: false
+    t.integer "rollout_pct", default: 0, null: false
+    t.boolean "kill_switch", default: false, null: false
+    t.string "default_variant", default: "control", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "flag_key"], name: "idx_cw_exp_assign_tenant_flag", unique: true
+  end
+
+  create_table "chartwebprem_feature_states", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "feature_id", null: false
+    t.string "entity_key", null: false
+    t.integer "version", default: 1, null: false
+    t.string "status", default: "active", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.string "created_by", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "feature_id", "created_at"], name: "idx_cw_states_tenant_feature"
+    t.index ["tenant_id", "feature_id", "entity_key"], name: "idx_cw_unique_entity", unique: true
+  end
+
+  create_table "chartwebprem_idempotency_records", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "feature_id", null: false
+    t.string "idempotency_key", null: false
+    t.uuid "state_id", null: false
+    t.string "request_digest", limit: 64, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "feature_id", "idempotency_key"], name: "idx_cw_idempotency_unique", unique: true
+  end
+
+  create_table "chartwebprem_installed_extensions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "plugin_slug", null: false
+    t.string "manifest_sha256", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "plugin_slug"], name: "idx_cw_extensions_tenant_slug", unique: true
+  end
+
+  create_table "chartwebprem_mcp_action_procedures", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "procedure_name", null: false
+    t.integer "amount_cents", default: 0, null: false
+    t.integer "spend_cap_cents", default: 5000, null: false
+    t.string "fsm_state", null: false
+    t.string "procedure_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "procedure_name"], name: "idx_cw_mcp_proc_tenant_name"
+  end
+
+  create_table "chartwebprem_outage_banners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "incident_key", null: false
+    t.string "org_scope", null: false
+    t.boolean "admin_confirmed", default: false, null: false
+    t.integer "deflected_ticket_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "incident_key"], name: "idx_cw_outage_banner_tenant_inc"
+  end
+
+  create_table "chartwebprem_outbox_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "feature_id", null: false
+    t.string "event_type", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.string "payload_sha256", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "feature_id", "status"], name: "idx_cw_outbox_tenant_feature_status"
+  end
+
+  create_table "chartwebprem_perf_benchmark_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "route_key", null: false
+    t.float "baseline_p95_ms", null: false
+    t.float "optimized_p95_ms", null: false
+    t.float "reduction_pct", null: false
+    t.boolean "sla_met", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "route_key"], name: "idx_cw_perf_bench_tenant_route"
+  end
+
+  create_table "chartwebprem_pii_vault_records", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "conversation_ref", null: false
+    t.boolean "hipaa_vault_enabled", default: true, null: false
+    t.integer "redactions_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "conversation_ref"], name: "idx_cw_pii_vault_tenant_conv"
+  end
+
+  create_table "chartwebprem_prompt_experiments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "experiment_key", null: false
+    t.string "assigned_arm", null: false
+    t.integer "sticky_bucket", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "experiment_key"], name: "idx_cw_prompt_exp_tenant_key"
+  end
+
+  create_table "chartwebprem_qa_scorecards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "ticket_id", null: false
+    t.string "agent_id", null: false
+    t.decimal "overall_score", precision: 5, scale: 2, null: false
+    t.boolean "human_calibration_required", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "agent_id"], name: "idx_cw_qa_scorecard_tenant_agent"
+  end
+
+  create_table "chartwebprem_rebac_policies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "role_name", null: false
+    t.string "role_template", null: false
+    t.string "audit_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "role_name"], name: "idx_cw_rebac_tenant_role"
+  end
+
+  create_table "chartwebprem_regional_shard_directory", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "home_region", null: false
+    t.boolean "residency_locked", default: true, null: false
+    t.integer "edge_ttfb_ms", default: 25, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "home_region"], name: "idx_cw_shard_dir_tenant_region"
+  end
+
+  create_table "chartwebprem_reopen_guards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "ticket_id", null: false
+    t.string "guard_state", null: false
+    t.boolean "billing_eligible", default: false, null: false
+    t.boolean "customer_opted_out", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "ticket_id"], name: "idx_cw_reopen_guard_tenant_ticket"
+  end
+
+  create_table "chartwebprem_revenue_sla_policies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "account_external_id", null: false
+    t.string "arr_tier", null: false
+    t.integer "target_response_minutes", null: false
+    t.integer "days_to_renewal", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "account_external_id"], name: "idx_cw_rev_sla_tenant_acct"
+  end
+
+  create_table "chartwebprem_search_sync_checkpoints", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "index_name", null: false
+    t.integer "document_count", default: 0, null: false
+    t.string "corpus_sha256", null: false
+    t.string "status", default: "synced", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "index_name"], name: "idx_cw_search_ckpt_tenant_index", unique: true
+  end
+
+  create_table "chartwebprem_social_escalations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "platform", null: false
+    t.string "social_handle", null: false
+    t.string "intent_class", null: false
+    t.string "thread_lock_owner", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "platform", "social_handle"], name: "idx_cw_social_esc_tenant_handle"
+  end
+
+  create_table "chartwebprem_sovereign_residencies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "data_residency_region", null: false
+    t.boolean "air_gapped", default: false, null: false
+    t.boolean "cross_border_egress_allowed", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "data_residency_region"], name: "idx_cw_sovereign_tenant_region"
+  end
+
+  create_table "chartwebprem_storage_partition_catalog", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "table_name_key", null: false
+    t.integer "shard_id", null: false
+    t.integer "shard_count", null: false
+    t.string "range_granularity", default: "monthly", null: false
+    t.string "ddl_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "table_name_key"], name: "idx_cw_storage_part_tenant_table", unique: true
+  end
+
+  create_table "chartwebprem_telemetry_slo_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "service_name", null: false
+    t.float "target_availability", default: 0.999, null: false
+    t.float "observed_error_rate", default: 0.0, null: false
+    t.float "burn_rate", default: 0.0, null: false
+    t.integer "sampled_traces_count", default: 0, null: false
+    t.string "window_sha256", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "service_name", "created_at"], name: "idx_cw_telemetry_slo_tenant_service"
+  end
+
+  create_table "chartwebprem_troubleshooter_trees", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "tree_name", null: false
+    t.boolean "pii_collected_before_submit", default: false, null: false
+    t.boolean "dead_end_handoff_enabled", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "tree_name"], name: "idx_cw_troubleshooter_tenant_name"
+  end
+
+  create_table "chartwebprem_usage_ledgers", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "feature_id", null: false
+    t.string "actor_id", null: false
+    t.integer "units", null: false
+    t.string "operation", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "feature_id"], name: "idx_cw_usage_tenant_feature"
+  end
+
+  create_table "chartwebprem_whatsapp_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "phone_e164", null: false
+    t.string "window_status", null: false
+    t.boolean "customer_opted_in", default: false, null: false
+    t.decimal "estimated_cost_usd", precision: 8, scale: 4, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "phone_e164"], name: "idx_cw_wa_window_tenant_phone"
   end
 
   create_table "companies", force: :cascade do |t|
@@ -1935,4 +2315,38 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_25_100456) do
     "NEW.display_id := nextval('camp_dpid_seq_' || NEW.account_id);"
   end
 
+  add_foreign_key "chartwebprem_ai_routing_traces", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_audit_chains", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_autonomous_executions", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_billing_entitlements", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_citation_guarded_replies", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_cobrowse_sessions", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_collision_locks", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_comms_delivery_log", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_deployment_release_meta", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_ecosystem_federation_links", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_enterprise_scim_sync", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_experiment_assignments", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_feature_states", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_idempotency_records", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_installed_extensions", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_mcp_action_procedures", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_outage_banners", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_outbox_events", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_perf_benchmark_runs", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_pii_vault_records", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_prompt_experiments", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_qa_scorecards", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_rebac_policies", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_regional_shard_directory", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_reopen_guards", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_revenue_sla_policies", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_search_sync_checkpoints", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_social_escalations", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_sovereign_residencies", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_storage_partition_catalog", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_telemetry_slo_windows", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_troubleshooter_trees", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_usage_ledgers", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_whatsapp_windows", "accounts", column: "tenant_id", on_delete: :cascade
 end
