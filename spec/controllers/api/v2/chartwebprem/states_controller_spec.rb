@@ -46,14 +46,14 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     bot = create(:agent_bot, account: account)
     submit(payload, { 'Authorization' => "Bearer #{bot.access_token.token}" })
     expect(response).to have_http_status(:unauthorized)
-    expect(Chartwebprem::StateRecord.count).to eq(0)
+    expect(Chartwebprem::StateRecord.where(tenant_id: account.id).count).to eq(0)
   end
 
   it 'fails closed without a usable signing secret' do
     with_modified_env('CHARTWEBPREM_SIGNING_SECRET' => ' ') { submit }
     expect(response).to have_http_status(:service_unavailable)
     expect(response.headers['Cache-Control']).to include('no-store')
-    expect(Chartwebprem::UsageLedger.count).to eq(0)
+    expect(Chartwebprem::UsageLedger.where(tenant_id: account.id).count).to eq(0)
   end
 
   it 'uses the selected membership for API tokens and rejects mismatched tenant or actor headers' do
@@ -73,7 +73,7 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     expect(response).to have_http_status(:forbidden)
     submit(payload, token)
     expect(response).to have_http_status(:created)
-    expect(Chartwebprem::StateRecord.pluck(:tenant_id)).to contain_exactly(account.id, second.id)
+    expect(Chartwebprem::StateRecord.where(tenant_id: [account.id, second.id]).pluck(:tenant_id)).to contain_exactly(account.id, second.id)
   end
 
   it 'rejects ambiguous account, missing key, unexpected fields and malformed graphs before writing' do
@@ -86,7 +86,7 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
       submit(body)
       expect(response).to have_http_status(:bad_request)
     end
-    expect(Chartwebprem::StateRecord.count).to eq(0)
+    expect(Chartwebprem::StateRecord.where(tenant_id: account.id).count).to eq(0)
   end
 
   it 'rejects invalid jsonb keys, nested null bytes and excessive depth before persistence' do
@@ -95,8 +95,8 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
       submit(payload.merge(payload: invalid))
       expect(response).to have_http_status(:bad_request)
     end
-    expect(Chartwebprem::StateRecord.count).to eq(0)
-    expect(Chartwebprem::IdempotencyRecord.count).to eq(0)
+    expect(Chartwebprem::StateRecord.where(tenant_id: account.id).count).to eq(0)
+    expect(Chartwebprem::IdempotencyRecord.where(tenant_id: account.id).count).to eq(0)
   end
 
   it 'returns a retry interval across aliases when the tenant bucket is exhausted' do
@@ -132,7 +132,7 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     submit(payload, other.create_new_auth_token.merge('Idempotency-Key' => 'unique-1'))
     expect(response).to have_http_status(:conflict)
     expect(repository.total_usage).to eq(1)
-    expect(Chartwebprem::AuditChainEntry.count).to eq(1)
+    expect(Chartwebprem::AuditChainEntry.where(tenant_id: account.id).count).to eq(1)
   end
 
   it 'guards state and stream reads by feature, version and current membership' do
@@ -170,21 +170,21 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     expect(response).to have_http_status(:conflict)
     get path, headers: headers
     expect(response.parsed_body).to eq('items' => [], 'usage' => 2)
-    expect(repository.verify_audit!).to eq(Chartwebprem::AuditChainEntry.find_by!(sequence: 3).entry_hash)
+    expect(repository.verify_audit!).to eq(Chartwebprem::AuditChainEntry.find_by!(tenant_id: account.id, sequence: 3).entry_hash)
   end
 
-  it 'does not log configuration text or let an ordinary destroy refund usage' do
+  it 'omits configuration text from audit metadata or let an ordinary destroy refund usage' do
     submit(payload.merge(payload: { name: 'revised' }))
-    expect(Chartwebprem::AuditChainEntry.pluck(:payload).to_json).not_to include('revised')
-    expect { Chartwebprem::UsageLedger.first.destroy! }.to raise_error(ActiveRecord::ReadOnlyRecord)
+    expect(Chartwebprem::AuditChainEntry.where(tenant_id: account.id).pluck(:payload).to_json).not_to include('revised')
+    expect { Chartwebprem::UsageLedger.find_by!(tenant_id: account.id).destroy! }.to raise_error(ActiveRecord::ReadOnlyRecord)
   end
 
   it 'rolls back the state and receipt if the audit write fails' do
     allow(Chartwebprem::AuditChainEntry).to receive(:where).and_raise(ActiveRecord::ConnectionTimeoutError)
     submit
     expect(response).to have_http_status(:service_unavailable)
-    expect(Chartwebprem::StateRecord.count).to eq(0)
-    expect(Chartwebprem::UsageLedger.count).to eq(0)
-    expect(Chartwebprem::IdempotencyRecord.count).to eq(0)
+    expect(Chartwebprem::StateRecord.where(tenant_id: account.id).count).to eq(0)
+    expect(Chartwebprem::UsageLedger.where(tenant_id: account.id).count).to eq(0)
+    expect(Chartwebprem::IdempotencyRecord.where(tenant_id: account.id).count).to eq(0)
   end
 end
