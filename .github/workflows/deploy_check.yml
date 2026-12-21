@@ -1,6 +1,3 @@
-## github action to check deployment success
-## curl the deployment url and check for 200 status
-## deployment url will be of the form chartwebprem-pr-<pr_number>.herokuapp.com
 name: Deploy Check
 
 on:
@@ -18,36 +15,30 @@ jobs:
   deployment_check:
     name: Check Deployment
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Install jq
-        run: sudo apt-get install -y jq
-      - name: Print Deployment URL
-        run: echo "https://chartwebprem-pr-${{ github.event.pull_request.number }}.herokuapp.com"
       - name: Check Deployment Status
+        shell: bash
+        env:
+          HEALTH_URL: https://chartwebprem-pr-${{ github.event.pull_request.number }}.herokuapp.com/api
+          MAX_ATTEMPTS: 10
+          RETRY_SECONDS: 180
         run: |
-          max_attempts=10
-          attempt=1
-          status_code=0
-          echo "Waiting for review app to be deployed/redeployed, trying in  10 minutes..."
-          sleep 600
-          while [ $attempt -le $max_attempts ]; do
-            response=$(curl -s -o /dev/null -w "%{http_code}" https://chartwebprem-pr-${{ github.event.pull_request.number }}.herokuapp.com/api)
-            status_code=$(echo $response | head -n   1)
-            if [ $status_code -eq   200 ]; then
-              body=$(curl -s https://chartwebprem-pr-${{ github.event.pull_request.number }}.herokuapp.com/api)
-              if echo "$body" | jq -e '.version and .timestamp and .queue_services == "ok" and .data_services == "ok"' > /dev/null; then
-                echo "Deployment successful"
-                exit 0
-              else
-                echo "Deployment status unknown, retrying in   3 minutes..."
-                sleep 180
-              fi
-            else
-              echo "Waiting for review app to be ready, retrying in  3 minutes..."
-              sleep 180
-              attempt=$((attempt +  1))
+          set -euo pipefail
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+          for ((attempt = 1; attempt <= MAX_ATTEMPTS; attempt++)); do
+            echo "Checking $HEALTH_URL ($attempt/$MAX_ATTEMPTS)"
+            if status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+                --output "$body" --write-out '%{http_code}' "$HEALTH_URL") &&
+                [[ "$status" == 200 ]] &&
+                jq -e '.version and .timestamp and .queue_services == "ok" and .data_services == "ok"' "$body" >/dev/null; then
+              echo "Review app is healthy"
+              exit 0
+            fi
+            if ((attempt < MAX_ATTEMPTS)); then
+              sleep "$RETRY_SECONDS"
             fi
           done
-          echo "Deployment failed after $max_attempts attempts"
-          exit  1
-          fi
+          echo "::error::Review app did not become healthy after $MAX_ATTEMPTS attempts"
+          exit 1
