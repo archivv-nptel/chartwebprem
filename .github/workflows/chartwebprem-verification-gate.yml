@@ -1,0 +1,96 @@
+name: ChartWebPrem Verification Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chartwebprem-verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: ChartWebPrem Policy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a # v2.13.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+
+      - name: Run PR Evidence Validator Unit Tests
+        run: node --test scripts/ci/verify-pr-evidence.test.mjs
+
+      - name: Validate Diff Against Security & Quality Policy
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff "origin/${{ github.base_ref }}...HEAD" > /tmp/pr.diff
+          else
+            git diff HEAD~1..HEAD > /tmp/pr.diff || true
+          fi
+          node scripts/ci/verify-pr-evidence.mjs --diff /tmp/pr.diff
+
+  verification_gate:
+    name: ChartWebPrem Verification Gate
+    runs-on: ubuntu-24.04
+    needs: [policy]
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a # v2.13.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@44511735964ccb71245e7e55f725395be90bc5a9 # v1.257.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+
+      - name: Install RSpec and RuboCop for Standalone Verification
+        run: gem install rspec rubocop --no-document
+
+      - name: Run RuboCop on ChartWebPrem Production Modules
+        run: |
+          FILES=$(git ls-files 'lib/chartwebprem/*.rb' 'lib/chartwebprem/**/*.rb' 'app/models/chartwebprem/*.rb' 'app/controllers/api/v2/chartwebprem/*.rb' 'spec/lib/chartwebprem/**/*.rb' 'spec/controllers/api/v2/chartwebprem/**/*.rb')
+          if [ -n "$FILES" ]; then
+            rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude $FILES
+          fi
+
+      - name: Run RSpec Verification Suite with JSON Report
+        run: |
+          SPECS=$(git ls-files 'spec/lib/chartwebprem/**/*_spec.rb' 'spec/controllers/api/v2/chartwebprem/**/*_spec.rb')
+          rspec $SPECS --format documentation --format json --out /tmp/rspec-report.json
+
+      - name: Enforce Fail-Closed Test Report Gate
+        run: node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/rspec-report.json

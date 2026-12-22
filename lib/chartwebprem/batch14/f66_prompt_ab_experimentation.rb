@@ -1,0 +1,154 @@
+# frozen_string_literal: true
+
+require_relative '../../chartwebprem'
+require_relative '../runtime_primitives'
+
+module Chartwebprem
+  module Batch14
+    # R21-F66: R16 Support-Script & AI-Prompt A/B Experimentation
+    # Deterministic sticky SHA-256 arm assignment with CUPED variance reduction and degraded-mode control fallback.
+    class F66PromptAbExperimentation
+      FEATURE_ID = 'R21-F66'
+      ENTITY_KEY = 'chartwebprem_prompt_experiments_f66'
+      EVENT_TYPE = 'com.meridian.r21.r16_support_script_ai_prompt_ab_experimentation.v1'
+      CONTRACT_VERSION = 'internal.core.v1'
+
+      def initialize(repo:, circuit_breaker: nil, rate_limiter: nil, degraded_registry: nil)
+        @repo = repo
+        @circuit_breaker = circuit_breaker || Chartwebprem::RuntimePrimitives::TenantCircuitBreaker.new
+        @rate_limiter = rate_limiter || Chartwebprem::RuntimePrimitives::TenantRateLimiter.new
+        @degraded_registry = degraded_registry || Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new
+      end
+
+      def create_experiment(tenant_id:, actor_id:, experiment_key:, customer_key:,
+                            treatment_split_pct: 50, cuped_enabled: true, idempotency_key: nil)
+        guard_tenant!(tenant_id)
+        payload, latency_ms = Chartwebprem::RuntimePrimitives.measure_ms do
+          build_experiment_payload(
+            tenant_id: tenant_id,
+            experiment_key: experiment_key,
+            customer_key: customer_key,
+            treatment_split_pct: treatment_split_pct,
+            cuped_enabled: cuped_enabled
+          )
+        end
+
+        record = @repo.create_state(
+          tenant_id: tenant_id,
+          feature_id: FEATURE_ID,
+          entity_key: ENTITY_KEY,
+          payload: payload,
+          actor_id: actor_id,
+          idempotency_key: idempotency_key
+        )
+        @repo.record_usage(tenant_id: tenant_id, feature_id: FEATURE_ID, actor_id: actor_id, units: 1, operation: 'create_experiment')
+        build_envelope(record: record, latency_ms: latency_ms, action: 'created')
+      end
+
+      def get_experiment(tenant_id:, id:)
+        guard_tenant!(tenant_id)
+        record = @repo.find_state(tenant_id: tenant_id, feature_id: FEATURE_ID, id: id)
+        raise Chartwebprem::RuntimePrimitives::NotFoundError, "Prompt experiment #{id} not found" unless record
+
+        record
+      end
+
+      def list_experiments(tenant_id:, limit: 50)
+        guard_tenant!(tenant_id)
+        @repo.list_states(tenant_id: tenant_id, feature_id: FEATURE_ID, limit: limit)
+      end
+
+      def update_experiment(tenant_id:, actor_id:, id:, expected_version:, treatment_split_pct: nil, cuped_enabled: nil)
+        guard_tenant!(tenant_id)
+        existing = get_experiment(tenant_id: tenant_id, id: id)
+        p = existing[:payload]
+        updated_payload = build_experiment_payload(
+          tenant_id: tenant_id,
+          experiment_key: p['experiment_key'],
+          customer_key: p['customer_key'],
+          treatment_split_pct: treatment_split_pct.nil? ? p['treatment_split_pct'] : treatment_split_pct,
+          cuped_enabled: cuped_enabled.nil? ? p['cuped_variance_reduction'] : cuped_enabled
+        )
+
+        updated, latency_ms = Chartwebprem::RuntimePrimitives.measure_ms do
+          @repo.update_state(
+            tenant_id: tenant_id,
+            feature_id: FEATURE_ID,
+            id: id,
+            expected_version: expected_version,
+            payload: updated_payload
+          )
+        end
+        @repo.record_usage(tenant_id: tenant_id, feature_id: FEATURE_ID, actor_id: actor_id, units: 1, operation: 'update_experiment')
+        build_envelope(record: updated, latency_ms: latency_ms, action: 'updated')
+      end
+
+      def delete_experiment(tenant_id:, id:)
+        guard_tenant!(tenant_id)
+        deleted = @repo.delete_state(tenant_id: tenant_id, feature_id: FEATURE_ID, id: id)
+        raise Chartwebprem::RuntimePrimitives::NotFoundError, "Prompt experiment #{id} not found" unless deleted
+
+        { deleted: true, id: id.to_s, feature_id: FEATURE_ID }
+      end
+
+      def total_usage(tenant_id:)
+        @repo.total_usage(tenant_id: tenant_id, feature_id: FEATURE_ID)
+      end
+
+      private
+
+      def guard_tenant!(tenant_id)
+        raise Chartwebprem::RuntimePrimitives::RateLimitError, 'Rate limit exceeded' unless @rate_limiter.allow?(tenant_id)
+        raise Chartwebprem::RuntimePrimitives::CircuitOpenError, 'Circuit breaker open' if @circuit_breaker.open?(tenant_id)
+      end
+
+      def build_experiment_payload(tenant_id:, experiment_key:, customer_key:, treatment_split_pct:, cuped_enabled:)
+        exp_key = experiment_key.to_s.strip
+        raise ArgumentError, 'experiment_key is required' if exp_key.empty?
+
+        cust_key = customer_key.to_s.strip
+        raise ArgumentError, 'customer_key is required' if cust_key.empty?
+
+        unless treatment_split_pct.is_a?(Integer) && treatment_split_pct.between?(1, 99)
+          raise ArgumentError, 'treatment_split_pct must be an Integer in 1..99'
+        end
+
+        bucket = Digest::SHA256.hexdigest("#{tenant_id}:#{exp_key}:#{cust_key}")[0, 8].to_i(16) % 100
+        degraded = @degraded_registry.degraded?(tenant_id)
+        assigned_arm = if degraded
+                         'control'
+                       else
+                         bucket < treatment_split_pct ? 'treatment' : 'control'
+                       end
+
+        {
+          'contract_version' => CONTRACT_VERSION,
+          'experiment_key' => exp_key,
+          'customer_key' => cust_key,
+          'treatment_split_pct' => treatment_split_pct,
+          'sticky_bucket' => bucket,
+          'assigned_arm' => assigned_arm,
+          'cuped_variance_reduction' => cuped_enabled == true,
+          'degraded_mode' => degraded
+        }
+      end
+
+      def build_envelope(record:, latency_ms:, action:)
+        event = Chartwebprem::RuntimePrimitives.cloud_event(
+          type: EVENT_TYPE,
+          source: '/api/v2/chartwebprem/prompt-ab-experimentation',
+          subject: record[:id],
+          tenant_id: record[:tenant_id],
+          data: { action: action, version: record[:version], entity_key: ENTITY_KEY }
+        )
+        {
+          feature_id: FEATURE_ID,
+          entity_key: ENTITY_KEY,
+          record: record,
+          event: event,
+          latency_ms: latency_ms
+        }
+      end
+    end
+  end
+end
