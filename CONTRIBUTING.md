@@ -1,29 +1,16 @@
 # Contributing to ChartWebPrem
 
-Submit issues and pull requests to
-[archivv-nptel/chartwebprem](https://github.com/archivv-nptel/chartwebprem), targeting
-`main`. Read [AGENTS.md](AGENTS.md) for coding conventions and the
-[README](README.md) for development setup.
+## Pull Request Requirements
 
-Keep `LICENSE` and `enterprise/LICENSE` intact. Preserve Rails module names,
-database migrations, and `@chatwoot/*` npm imports. Registry packages should be
-installed normally; do not vendor them or commit `node_modules/`.
-
-Run focused checks for the code you change:
-
-```sh
-eval "$(rbenv init -)"
-bundle exec rspec spec/path/to/file_spec.rb
-bundle exec rubocop path/to/changed_file.rb
-pnpm test path/to/test.spec.js
-pnpm exec eslint path/to/changed_file.js
-```
-
-Exercise both core and Enterprise extensions for shared behavior. Add regression
-coverage for behavior changes, including disabled upstream-service paths. Include
-a clear description and reproduction steps where relevant, and follow the ticket
-and pull request conventions in `AGENTS.md`.
-
-For dependency changes, update lockfiles with the repository's pinned tools and
-review package provenance. [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md) records the
-standalone boundary and optional external services.
+1. Branch off `main` (or the active foundation/batch branch) using descriptive names (`chore/...` or `prod/batch-<N>-<range>`).
+2. Reference master roadmap issues using `Part of #1 (...)` or `Part of #2 (...)` — never `Closes` or `Fixes` on tracker issues.
+3. Satisfy all 4 production layers documented in `docs/engineering/verification.md`:
+   - Layer 1: PostgreSQL/Rails migrations + live DB repositories (no volatile in-memory runtime adapters).
+   - Layer 2: Real cryptography (`OpenSSL::HMAC`, `Digest::SHA256`, AES-256-GCM), per-tenant isolation, idempotency, optimistic locking (`409`), and audit integrity.
+   - Layer 3: Fail-closed authentication through `Chartwebprem::AuthGuard` + `Chartwebprem::CompositionRoot` + dedicated & roadmap-slug routes.
+   - Layer 4: Mounted interactive Vue 3 CRUD UI + positive & negative RSpec tests with 0 failures and 0 skipped examples.
+4. Run all local verification gates before opening a PR:
+   - `rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude`
+   - `node --test scripts/ci/verify-pr-evidence.test.mjs`
+   - `rspec --format json --out test-report.json`
+   - `node scripts/ci/verify-pr-evidence.mjs --test-report test-report.json`
