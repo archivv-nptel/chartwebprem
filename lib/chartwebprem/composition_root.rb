@@ -28,9 +28,19 @@ class Chartwebprem::CompositionRoot
     )
   end
 
+  def self.retired_audit_keys!
+    raw = ENV.fetch('CHARTWEBPREM_RETIRED_AUDIT_KEYS', '')
+    return [] if raw.empty?
+
+    JSON.parse(raw)
+  rescue JSON::ParserError
+    raise Chartwebprem::AuditSigner::InvalidKeyring
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
-      tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id, signing_secret: signing_secret!
+      tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,
+      signing_secret: signing_secret!, retired_keys: retired_audit_keys!
     )
   end
 end

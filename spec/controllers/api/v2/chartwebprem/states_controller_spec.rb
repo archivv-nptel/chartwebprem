@@ -187,4 +187,31 @@ RSpec.describe 'ChartWebPrem configuration', type: :request do
     expect(Chartwebprem::UsageLedger.where(tenant_id: account.id).count).to eq(0)
     expect(Chartwebprem::IdempotencyRecord.where(tenant_id: account.id).count).to eq(0)
   end
+
+  it 'refuses a malformed audit key list without writing state or leaking credentials' do
+    with_modified_env('CHARTWEBPREM_RETIRED_AUDIT_KEYS' => "[#{secret}") { submit }
+    expect(response).to have_http_status(:service_unavailable)
+    expect(response.body).not_to include(secret)
+    expect(Chartwebprem::StateRecord.exists?(tenant_id: account.id)).to be(false)
+  end
+
+  it 'rolls back with an unknown audit key and continues the original chain once the key is restored' do
+    submit
+    url = path("copilot/#{response.parsed_body.fetch('id')}")
+    change = { expected_version: 1, payload: { queue: 'priority' }, status: 'active' }
+    rotated = SecureRandom.hex(40)
+    with_modified_env('CHARTWEBPREM_SIGNING_SECRET' => rotated) do
+      patch url, params: change, headers: headers, as: :json
+      expect(response).to have_http_status(:conflict)
+      expect(repository.total_usage).to eq(1)
+      with_modified_env('CHARTWEBPREM_RETIRED_AUDIT_KEYS' => [secret].to_json) do
+        patch url, params: change, headers: headers, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.fetch('version')).to eq(2)
+        principal = Chartwebprem::AuthGuard::Principal.new(tenant_id: account.id, actor_id: admin.id)
+        reader = Chartwebprem::CompositionRoot.build_repository(principal: principal, feature_id: 'R21-F01')
+        expect(reader.verify_audit!).to eq(Chartwebprem::AuditChainEntry.find_by!(tenant_id: account.id, sequence: 2).entry_hash)
+      end
+    end
+  end
 end

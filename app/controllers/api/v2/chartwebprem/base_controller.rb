@@ -14,7 +14,7 @@ class Api::V2::Chartwebprem::BaseController < Api::V1::Accounts::BaseController
     render json: { error: 'state_conflict' }, status: :conflict
   end
 
-  rescue_from ::Chartwebprem::CompositionRoot::MissingSecret, Redis::BaseError, RedisClient::Error,
+  rescue_from ::Chartwebprem::CompositionRoot::MissingSecret, ::Chartwebprem::AuditSigner::InvalidKeyring, Redis::BaseError, RedisClient::Error,
               ConnectionPool::TimeoutError, ActiveRecord::ConnectionTimeoutError do
     render json: { error: 'configuration_unavailable', correlation_id: request.request_id }, status: :service_unavailable
   end

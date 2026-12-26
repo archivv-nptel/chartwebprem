@@ -3,9 +3,8 @@ name: Deploy Check
 on:
   pull_request:
 
-# If two pushes happen within a short time in the same PR, cancel the run of the oldest push
 concurrency:
-  group: pr-${{ github.workflow }}-${{ github.head_ref }}
+  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -14,31 +13,57 @@ permissions:
 jobs:
   deployment_check:
     name: Check Deployment
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
-    steps:
-      - name: Check Deployment Status
-        shell: bash
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
         env:
-          HEALTH_URL: https://chartwebprem-pr-${{ github.event.pull_request.number }}.herokuapp.com/api
-          MAX_ATTEMPTS: 10
-          RETRY_SECONDS: 180
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAILS_ENV: production
+      FRONTEND_URL: http://127.0.0.1:3651
+      POSTGRES_DATABASE: cwp_review
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_USERNAME: postgres
+      REDIS_URL: redis://127.0.0.1:6379/1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          bundler-cache: true
+      - name: Verify health contract
+        run: node --test scripts/ci/check-review-app.test.mjs
+      - name: Deploy the merge revision to the isolated runner
+        shell: bash
         run: |
           set -euo pipefail
-          body=$(mktemp)
-          trap 'rm -f "$body"' EXIT
-          for ((attempt = 1; attempt <= MAX_ATTEMPTS; attempt++)); do
-            echo "Checking $HEALTH_URL ($attempt/$MAX_ATTEMPTS)"
-            if status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
-                --output "$body" --write-out '%{http_code}' "$HEALTH_URL") &&
-                [[ "$status" == 200 ]] &&
-                jq -e '.version and .timestamp and .queue_services == "ok" and .data_services == "ok"' "$body" >/dev/null; then
-              echo "Review app is healthy"
-              exit 0
-            fi
-            if ((attempt < MAX_ATTEMPTS)); then
-              sleep "$RETRY_SECONDS"
-            fi
-          done
-          echo "::error::Review app did not become healthy after $MAX_ATTEMPTS attempts"
-          exit 1
+          export SECRET_KEY_BASE="$(openssl rand -hex 64)"
+          export CHARTWEBPREM_SIGNING_SECRET="$(openssl rand -hex 48)"
+          bundle exec rails db:create db:schema:load
+          bundle exec rails server -b 127.0.0.1 -p 3651 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          bash scripts/ci/check-review-app.sh "$FRONTEND_URL/api" 30 2
+          kill -0 "$server"
+      - name: Check hosted review app when provisioned
+        shell: bash
+        env:
+          REVIEW_APP_DOMAIN: ${{ vars.CHARTWEBPREM_REVIEW_APP_DOMAIN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$REVIEW_APP_DOMAIN" ]]; then
+            echo "::notice::No hosted review domain configured. Only the runner deployment was verified."
+            exit 0
+          fi
+          [[ "$REVIEW_APP_DOMAIN" =~ ^[a-zA-Z0-9.-]+$ ]]
+          bash scripts/ci/check-review-app.sh "https://chartwebprem-pr-$PR_NUMBER.$REVIEW_APP_DOMAIN/api" 10 180

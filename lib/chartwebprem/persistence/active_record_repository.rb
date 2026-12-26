@@ -5,10 +5,10 @@
 class Chartwebprem::Persistence::ActiveRecordRepository
   include Chartwebprem::RuntimePrimitives
 
-  def initialize(tenant_id:, actor_id:, feature_id:, signing_secret:)
+  def initialize(tenant_id:, actor_id:, feature_id:, signing_secret:, retired_keys: [])
     @scope = { tenant_id: tenant_id, feature_id: feature_id }
     @actor_id = actor_id
-    @signing_secret = signing_secret
+    @signer = Chartwebprem::AuditSigner.new(current: signing_secret, retired: retired_keys)
   end
 
   def list_states(page:)
@@ -59,7 +59,7 @@ class Chartwebprem::Persistence::ActiveRecordRepository
     entries = Chartwebprem::AuditChainEntry.where(@scope).order(:sequence)
     entries.each.with_index(1) do |row, index|
       raise ConflictError unless row.sequence == index && row.prev_hash == previous && row.entry_hash == hash_for(row)
-      raise ConflictError unless Chartwebprem::AuthGuard.secure_compare(row.signature, signature(row.entry_hash))
+      raise ConflictError unless @signer.valid?(row.entry_hash, row.signature)
 
       previous = row.entry_hash
     end
@@ -104,23 +104,24 @@ class Chartwebprem::Persistence::ActiveRecordRepository
   def append_audit(state, action)
     entries = Chartwebprem::AuditChainEntry.where(@scope)
     last = entries.order(sequence: :desc).first
+    verify_tail!(last) if last
     payload = { 'id' => state.id, 'version' => state.version, 'status' => state.status,
                 'digest' => Chartwebprem::RuntimePrimitives.sha256_hex(canonical(state.payload)) }
     row = entries.new(actor_id: @actor_id, action: action, payload: payload, sequence: last&.sequence.to_i + 1,
                       prev_hash: last&.entry_hash || ('0' * 64), created_at: Time.current)
     row.entry_hash = hash_for(row)
-    row.signature = signature(row.entry_hash)
+    row.signature = @signer.sign(row.entry_hash)
     row.save!
+  end
+
+  def verify_tail!(last)
+    raise ConflictError unless last.entry_hash == hash_for(last) && @signer.valid?(last.entry_hash, last.signature)
   end
 
   def hash_for(row)
     fields = [row.tenant_id.to_s, row.feature_id, row.actor_id.to_s, row.action, row.sequence,
               row.prev_hash, row.created_at.utc.iso8601(6), canonical(row.payload)]
     Chartwebprem::RuntimePrimitives.sha256_hex(fields)
-  end
-
-  def signature(digest)
-    Chartwebprem::RuntimePrimitives.hmac_sha256(@signing_secret, digest)
   end
 
   def canonical(value)

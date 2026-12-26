@@ -2,6 +2,12 @@
 
 class CreateChartwebpremBatch1Tables < ActiveRecord::Migration[7.0]
   def change
+    reversible do |dir|
+      dir.up do
+        legacy = connection.tables.grep(/\Achartwebprem_/)
+        raise ActiveRecord::MigrationError, 'Reconcile existing ChartWebPrem tables before adopting the foundation' if legacy.any?
+      end
+    end
     create_feature_states
     create_idempotency_records
     create_usage_ledgers
