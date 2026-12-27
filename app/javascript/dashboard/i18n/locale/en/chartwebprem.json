@@ -1,0 +1,31 @@
+{
+  "CW_CONFIG": {
+    "TITLE": "Feature configurations",
+    "HELP": "Save settings for this account. Saving does not run a workflow. Keep credentials and customer data out of these settings.",
+    "USAGE": "Recorded writes · {usage}",
+    "SAVED": "Changes saved.",
+    "LOADING": "Loading configurations…",
+    "EMPTY": "No configurations on this page.",
+    "KEY": "Configuration name (letters, numbers, periods, hyphens and underscores)",
+    "JSON": "Settings as a nonempty JSON object",
+    "VERSION": "Version {version}",
+    "STATUS": "Status",
+    "ACTIVE": "Active",
+    "DEGRADED": "Degraded",
+    "CREATE": "Create configuration",
+    "SAVE": "Save changes",
+    "EDIT": "Edit",
+    "DELETE": "Delete",
+    "CONFIRM": "Confirm deletion",
+    "CANCEL": "Cancel",
+    "PREVIOUS": "Previous page",
+    "NEXT": "Next page",
+    "RELOAD": "Discard edits and reload",
+    "INVALID": "Check the name, JSON object and workflow dependencies. The request must fit in 16 KB.",
+    "DENIED": "You need an active administrator session for this account.",
+    "CONFLICT": "The name already exists or this version changed. Reload before editing again.",
+    "GONE": "This configuration is no longer available.",
+    "LIMIT": "Too many requests. Wait a moment and try again.",
+    "ERROR": "Could not confirm the result. Check your connection and reload to see the latest settings."
+  }
+}

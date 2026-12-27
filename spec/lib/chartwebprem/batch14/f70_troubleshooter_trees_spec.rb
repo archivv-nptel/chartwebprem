@@ -1,67 +1,71 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch14/f70_troubleshooter_trees'
+RSpec.describe 'Widget troubleshooting', type: :request do
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:widget) { create(:channel_widget, account: account) }
+  let(:headers) { admin.create_new_auth_token.merge('Idempotency-Key' => 'first') }
+  let(:root) { '/api/v2/chartwebprem/troubleshooter-trees' }
+  let(:public_url) { "/widget/#{widget.website_token}/troubleshooter" }
+  let(:steps) do
+    { 'question' => { 'text' => 'Fixed?', 'choices' => { 'Yes' => 'ok', 'No' => 'support' } },
+      'ok' => { 'text' => 'Done', 'outcome' => 'solved' }, 'support' => { 'text' => 'Ask an agent', 'outcome' => 'agent' } }
+  end
+  let(:payload) { { 'start' => 'question', 'publish' => true, 'steps' => steps } }
+  let(:body) { { entity_key: "widget.#{widget.id}", payload: payload } }
 
-RSpec.describe Chartwebprem::Batch14::F70TroubleshooterTrees do
-  let(:tmpdir) { Dir.mktmpdir }
-  let(:db_path) { File.join(tmpdir, 'f70_test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
-  let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
-  let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
+  around { |example| with_modified_env('CHARTWEBPREM_SIGNING_SECRET' => SecureRandom.hex(32)) { example.run } }
 
-  after { FileUtils.rm_rf(tmpdir) }
-
-  it 'validates DAG via Kahn topological sort, enforces zero PII before submit, and rejects cycles' do
-    ok = service.create_tree(
-      tenant_id: 'acct-1', actor_id: 'agent-1', tree_name: 'billing-triage',
-      nodes: %w[start check_invoice refund_handoff],
-      edges: [%w[start check_invoice], %w[check_invoice refund_handoff]],
-      idempotency_key: 'idem-f70-1'
-    )
-    expect(ok[:record][:payload]['topological_order']).to eq(%w[start check_invoice refund_handoff])
-    expect(ok[:record][:payload]['pii_collected_before_submit']).to be(false)
-    expect(ok[:record][:payload]['dead_end_handoff_enabled']).to be(true)
-
-    expect do
-      service.create_tree(
-        tenant_id: 'acct-1', actor_id: 'agent-1', tree_name: 'cyclic-tree',
-        nodes: %w[a b], edges: [%w[a b], %w[b a]]
-      )
-    end.to raise_error(ArgumentError, /cycle/i)
+  def save
+    post "#{root}?account_id=#{account.id}", params: body, headers: headers, as: :json
   end
 
-  it 'enforces degraded linear fallback, idempotency, locking, isolation, and immutable usage' do
-    degraded_registry.set('acct-deg', true)
-    deg = service.create_tree(
-      tenant_id: 'acct-deg', actor_id: 'agent-1', tree_name: 'faq-tree',
-      nodes: %w[start end], edges: [%w[start end]]
-    )
-    expect(deg[:record][:payload]['execution_mode']).to eq('linear_faq_fallback')
+  it 'publishes only to the selected widget and previews both route forms without customer identity' do
+    save
+    expect(response).to have_http_status(:created)
+    id = response.parsed_body['id']
+    get "#{root}/#{id}/preview?account_id=#{account.id}", headers: headers
+    expect(response.parsed_body['steps']).to eq(steps)
+    get "/api/v2/chartwebprem/interactive-product-troubleshooter-decision-trees/#{id}/preview?account_id=#{account.id}", headers: headers
+    expect(response.parsed_body['steps']).to eq(steps)
+    expect { get public_url }.not_to change(Contact, :count)
+    expect(response.headers['Cache-Control']).to include('no-store')
+    expect(response.parsed_body.keys.sort).to eq(%w[start steps version])
+    get "/widget/#{create(:channel_widget).website_token}/troubleshooter"
+    expect(response).to have_http_status(:no_content)
+  end
 
-    first = service.create_tree(
-      tenant_id: 'acct-1', actor_id: 'agent-1', tree_name: 'login-tree',
-      nodes: %w[start reset], edges: [%w[start reset]], idempotency_key: 'idem-1'
-    )
-    replay = service.create_tree(
-      tenant_id: 'acct-1', actor_id: 'agent-1', tree_name: 'login-tree',
-      nodes: %w[start reset], edges: [%w[start reset]], idempotency_key: 'idem-1'
-    )
-    expect(replay[:record][:id]).to eq(first[:record][:id])
+  it 'keeps unpublished trees private' do
+    payload['publish'] = false
+    save
+    expect(response).to have_http_status(:created)
+    get public_url
+    expect(response).to have_http_status(:no_content)
+  end
 
-    expect do
-      service.get_tree(tenant_id: 'acct-2', id: first[:record][:id])
-    end.to raise_error(Chartwebprem::RuntimePrimitives::NotFoundError)
+  it 'rejects cycles and disconnected steps before storing them' do
+    steps['question']['choices']['No'] = 'question'
+    save
+    expect(response).to have_http_status(:bad_request)
+    steps['question']['choices'].delete('No')
+    save
+    expect(response).to have_http_status(:bad_request)
+    expect(Chartwebprem::StateRecord.where(tenant_id: account.id)).to be_empty
+  end
 
-    expect do
-      service.update_tree(
-        tenant_id: 'acct-1', actor_id: 'agent-1', id: first[:record][:id], expected_version: 9, dead_end_handoff_enabled: false
-      )
-    end.to raise_error(Chartwebprem::RuntimePrimitives::ConflictError)
-
-    usage_before = service.total_usage(tenant_id: 'acct-1')
-    service.delete_tree(tenant_id: 'acct-1', id: first[:record][:id])
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(usage_before)
+  it 'rejects arbitrary extra content, blank labels, missing nodes and unknown outcomes' do
+    steps['ok']['outcome'] = 'pay'
+    save
+    expect(response).to have_http_status(:bad_request)
+    steps['ok']['outcome'] = 'solved'
+    steps['question']['choices'][' '] = 'support'
+    save
+    expect(response).to have_http_status(:bad_request)
+    steps['question']['choices'] = { 'Yes' => 'missing' }
+    save
+    expect(response).to have_http_status(:bad_request)
+    payload['secret'] = 'rejected'
+    save
+    expect(response).to have_http_status(:bad_request)
   end
 end

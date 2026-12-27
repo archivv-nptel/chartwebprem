@@ -1,5 +1,12 @@
 {
   "COMPONENTS": {
+    "TROUBLESHOOTER": {
+      "BACK": "Go back",
+      "ASK": "Talk to our team",
+      "RESTART": "Start over",
+      "RETRY": "Retry self-help",
+      "ERROR": "Self-help could not load. You can still start a conversation."
+    },
     "FILE_BUBBLE": {
       "DOWNLOAD": "Download",
       "UPLOADING": "Uploading..."
