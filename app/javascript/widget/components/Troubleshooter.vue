@@ -1,9 +1,14 @@
 <script setup>
 import { computed, onMounted, onScopeDispose, ref } from 'vue';
 
+import { prepareDraft, rememberPath, resumePath } from './treeProgress';
 const emit = defineEmits(['handoff']);
 const graph = ref(null);
 const path = ref([]);
+const token = window.chatwootWebChannel?.websiteToken;
+const remember = ref(false);
+const transfer = ref(false);
+const storageError = ref(false);
 const failed = ref(false);
 const submitted = ref(false);
 const prompt = ref(null);
@@ -11,7 +16,6 @@ const current = computed(() => graph.value?.steps[path.value.at(-1)]);
 let controller;
 
 async function load() {
-  const token = window.chatwootWebChannel?.websiteToken;
   if (!token) return;
   failed.value = false;
   controller = new AbortController();
@@ -32,6 +36,15 @@ async function load() {
     if (!data.steps?.[data.start]) throw new Error('Invalid widget tree');
     graph.value = data;
     path.value = [data.start];
+    try {
+      const restored = resumePath(token, data);
+      if (restored) {
+        path.value = restored;
+        remember.value = true;
+      }
+    } catch {
+      storageError.value = true;
+    }
   } catch (error) {
     if (error.name !== 'AbortError') failed.value = true;
   }
@@ -39,13 +52,38 @@ async function load() {
 onMounted(load);
 onScopeDispose(() => controller?.abort());
 
+function storeProgress() {
+  try {
+    rememberPath(
+      token,
+      graph.value.version,
+      remember.value ? path.value : null
+    );
+  } catch {
+    remember.value = false;
+    storageError.value = true;
+  }
+}
 function navigate(next) {
+  transfer.value = false;
   path.value = next;
+  if (remember.value) storeProgress();
   prompt.value?.focus();
 }
 function handoff() {
   if (submitted.value) return;
   submitted.value = true;
+  const draft = transfer.value
+    ? path.value
+        .map(id => graph.value.steps[id].text)
+        .join(' → ')
+        .slice(0, 1200)
+    : '';
+  prepareDraft(token, draft);
+  if (remember.value) {
+    remember.value = false;
+    storeProgress();
+  }
   emit('handoff');
 }
 </script>
@@ -66,13 +104,17 @@ function handoff() {
     </h2>
     <button
       v-for="(target, label) in current.choices"
-      :key="target"
+      :key="label"
       class="p-2 rounded-lg border border-n-weak text-start"
       type="button"
       @click="navigate([...path, target])"
     >
       {{ label }}
     </button>
+    <label v-if="current.outcome === 'agent'" class="text-sm">
+      <input v-model="transfer" type="checkbox" />
+      {{ $t('COMPONENTS.TROUBLESHOOTER.SHARE') }}
+    </label>
     <button
       v-if="current.outcome === 'agent'"
       type="button"
@@ -94,5 +136,12 @@ function handoff() {
         {{ $t('COMPONENTS.TROUBLESHOOTER.RESTART') }}
       </button>
     </div>
+    <p v-if="storageError" role="status">
+      {{ $t('COMPONENTS.TROUBLESHOOTER.STORAGE') }}
+    </p>
+    <label v-else class="text-sm">
+      <input v-model="remember" type="checkbox" @change="storeProgress" />
+      {{ $t('COMPONENTS.TROUBLESHOOTER.REMEMBER') }}
+    </label>
   </section>
 </template>

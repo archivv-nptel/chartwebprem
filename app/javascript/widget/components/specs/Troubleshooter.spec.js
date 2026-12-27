@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { takeDraft } from '../treeProgress';
 import Troubleshooter from '../Troubleshooter.vue';
 const steps = {
   a: { text: '<img src=x>', choices: { Yes: 'b', No: 'c' } },
@@ -14,6 +15,7 @@ describe('Troubleshooter', () => {
   });
   afterEach(() => {
     wrapper.unmount();
+    sessionStorage.clear();
     vi.unstubAllGlobals();
     vi.resetAllMocks();
   });
@@ -35,6 +37,22 @@ describe('Troubleshooter', () => {
     await wrapper.findAll('button')[0].trigger('click');
     await wrapper.findAll('button')[0].trigger('click');
     expect(wrapper.emitted('handoff')).toEqual([[]]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('only prepares an editable local draft with explicit consent', async () => {
+    send.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ steps, start: 'a', version: 1 }),
+    });
+    wrapper = mount(Troubleshooter);
+    await flushPromises();
+    expect(sessionStorage.getItem('cw.troubleshoot.abc')).toBeNull();
+    await wrapper.findAll('button')[1].trigger('click');
+    await wrapper.findAll('input')[0].setValue(true);
+    await wrapper.findAll('button')[0].trigger('click');
+    expect(takeDraft('abc')).toBe('<img src=x> → Chat');
+    expect(takeDraft('abc')).toBe('');
     expect(send).toHaveBeenCalledTimes(1);
   });
   it('keeps the existing home screen when no tree is published', async () => {

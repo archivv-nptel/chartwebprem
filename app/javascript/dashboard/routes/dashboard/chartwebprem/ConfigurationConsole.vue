@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAbortableRequest } from 'dashboard/composables/useAbortableRequest';
 import Button from 'dashboard/components-next/button/Button.vue';
+import TreeEditor from './TreeEditor.vue';
 import { configurationRequest } from './configuration';
 
 const props = defineProps({ batch: { type: Number, required: true } });
@@ -18,6 +19,8 @@ const error = ref('');
 const notice = ref('');
 const entity = ref('');
 const payload = ref('');
+const building = ref(false);
+const editorVersion = ref(0);
 const state = ref('active');
 const editing = ref(null);
 const deleting = ref(null);
@@ -26,6 +29,8 @@ const feature = computed(() => catalog.value[selected.value]);
 let submission;
 
 function resetForm() {
+  building.value = false;
+  editorVersion.value += 1;
   editing.value = null;
   deleting.value = null;
   entity.value = '';
@@ -120,6 +125,7 @@ watch(
 );
 
 function save() {
+  if (building.value) return;
   let value;
   try {
     value = JSON.parse(payload.value);
@@ -259,7 +265,13 @@ function remove(item) {
               :readonly="!!editing"
             />
           </label>
-          <label>
+          <TreeEditor
+            v-if="feature.id === 'R21-F70'"
+            :key="editorVersion"
+            v-model="payload"
+            @editing="building = $event"
+          />
+          <label v-if="!building">
             {{ t('CW_CONFIG.JSON') }}
             <textarea v-model="payload" required rows="6" class="font-mono" />
           </label>
@@ -273,6 +285,7 @@ function remove(item) {
           <div class="flex gap-2">
             <Button
               type="submit"
+              :disabled="building"
               :label="editing ? t('CW_CONFIG.SAVE') : t('CW_CONFIG.CREATE')"
             />
             <Button
