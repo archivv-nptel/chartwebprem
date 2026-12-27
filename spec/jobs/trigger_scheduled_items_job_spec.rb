@@ -10,6 +10,10 @@ RSpec.describe TriggerScheduledItemsJob do
       .on_queue('scheduled_jobs')
   end
 
+  it 'schedules cleanup of stalled and expired copilot runs' do
+    expect { described_class.perform_now }.to have_enqueued_job(Internal::ExpireCopilotSidecarRunsJob)
+  end
+
   it 'triggers Conversations::ReopenSnoozedConversationsJob' do
     expect(Conversations::ReopenSnoozedConversationsJob).to receive(:perform_later).once
     described_class.perform_now
