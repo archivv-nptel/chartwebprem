@@ -1,86 +1,88 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'fileutils'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch14/f68_geo_help_center'
-
-RSpec.describe Chartwebprem::Batch14::F68GeoHelpCenter do
-  let(:tmpdir) { Dir.mktmpdir }
-  let(:db_path) { File.join(tmpdir, 'f68_test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
-  let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
-  let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
-  let(:articles) do
-    [
-      { 'title' => 'Getting Started', 'url' => 'https://help.example.com/getting-started' },
-      { 'title' => 'API Authentication', 'url' => 'https://help.example.com/api-auth' }
-    ]
+RSpec.describe 'Published Help Center exports', type: :request do
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:portal) { create(:portal, account: account, config: { allowed_locales: %w[en es], draft_locales: ['es'] }) }
+  let(:article) { create(:article, account: account, portal: portal, title: 'Returns', content: 'Review within a week.') }
+  let(:path) { "/hc/#{portal.slug}/llms.txt" }
+  let(:markdown) { "/hc/#{portal.slug}/articles/#{article.slug}.md" }
+  let(:setting) do
+    Chartwebprem::StateRecord.create!(tenant_id: account.id, feature_id: 'R21-F68', entity_key: "portal.#{portal.id}",
+                                      created_by: admin.id, payload: { publish: true })
   end
 
-  after { FileUtils.rm_rf(tmpdir) }
-
-  it 'generates llms.txt with SHA-256 digest for public portals and blocks private visibility' do
-    ok = service.create_export(
-      tenant_id: 'acct-1', actor_id: 'agent-1', portal_slug: 'acme-docs',
-      export_format: 'llms_txt', visibility: 'public', articles: articles,
-      idempotency_key: 'idem-f68-1'
-    )
-    expected_rendered = "# acme-docs\n- [Getting Started](https://help.example.com/getting-started)\n- [API Authentication](https://help.example.com/api-auth)"
-    expect(ok[:record][:payload]['rendered_llms_txt']).to eq(expected_rendered)
-    expect(ok[:record][:payload]['content_sha256']).to eq(Chartwebprem::RuntimePrimitives.sha256_hex(expected_rendered))
-    expect(ok[:record][:payload]['search_mode']).to eq('r24_hybrid_edge_search')
-    expect(ok[:record][:payload]['degraded_mode']).to be(false)
-    expect(ok[:event]['specversion']).to eq('1.0')
-    expect(ok[:event]['type']).to eq(described_class::EVENT_TYPE)
-
-    expect do
-      service.create_export(
-        tenant_id: 'acct-1', actor_id: 'agent-1', portal_slug: 'internal-docs',
-        export_format: 'llms_txt', visibility: 'private', articles: articles
-      )
-    end.to raise_error(Chartwebprem::RuntimePrimitives::AuthorizationError, /Only public portals/)
+  around do |example|
+    with_modified_env('CHARTWEBPREM_SIGNING_SECRET' => SecureRandom.hex(32), 'HELPCENTER_URL' => 'http://www.example.com') { example.run }
   end
 
-  it 'validates format, enforces degraded static cache, idempotency, locking, isolation, and immutable usage' do
-    expect do
-      service.create_export(
-        tenant_id: 'acct-1', actor_id: 'agent-1', portal_slug: 'acme-docs',
-        export_format: 'pdf', visibility: 'public', articles: articles
-      )
-    end.to raise_error(ArgumentError, /export_format/)
+  it 'requires explicit opt-in, uses a verified root and withdraws immediately' do
+    article
+    get path
+    expect(response).to have_http_status(:not_found)
+    setting
+    get path
+    expect(response.body).to include("[Returns](http://www.example.com#{markdown})")
+    expect(response.headers['Cache-Control']).to include('no-store')
+    get markdown
+    expect(response.body).to eq(article.content)
+    article.update!(status: :draft)
+    get path
+    expect(response.body).not_to include('Returns')
+    get markdown
+    expect(response).to have_http_status(:not_found)
+  end
 
-    degraded_registry.set('acct-deg', true)
-    deg = service.create_export(
-      tenant_id: 'acct-deg', actor_id: 'agent-1', portal_slug: 'acme-docs',
-      export_format: 'markdown', visibility: 'public', articles: articles
-    )
-    expect(deg[:record][:payload]['search_mode']).to eq('static_llms_txt_cache')
-    expect(deg[:record][:payload]['degraded_mode']).to be(true)
+  it 'excludes noindex entries from the manifest and raw Markdown' do
+    setting
+    article.update!(meta: { noindex: true })
+    get path
+    expect(response.body).not_to include('Returns')
+    get markdown
+    expect(response).to have_http_status(:not_found)
+  end
 
-    first = service.create_export(
-      tenant_id: 'acct-1', actor_id: 'agent-1', portal_slug: 'acme-docs',
-      export_format: 'llms_txt', visibility: 'public', articles: articles, idempotency_key: 'idem-1'
-    )
-    replay = service.create_export(
-      tenant_id: 'acct-1', actor_id: 'agent-1', portal_slug: 'acme-docs',
-      export_format: 'llms_txt', visibility: 'public', articles: articles, idempotency_key: 'idem-1'
-    )
-    expect(replay[:record][:id]).to eq(first[:record][:id])
+  it 'excludes hidden locales, draft articles and unrelated portals' do
+    setting
+    create(:article, account: account, portal: portal, title: 'Hidden', locale: 'es')
+    create(:article, account: account, portal: portal, title: 'Draft', status: :draft)
+    create(:article, title: 'Other')
+    get path
+    expect(response).to have_http_status(:ok)
+    %w[Hidden Draft Other].each { |title| expect(response.body).not_to include(title) }
+  end
 
-    expect do
-      service.get_export(tenant_id: 'acct-2', id: first[:record][:id])
-    end.to raise_error(Chartwebprem::RuntimePrimitives::NotFoundError)
+  it 'never exposes a mislinked cross-account article through either representation' do
+    setting
+    mismatch = create(:article, portal: portal, title: 'Confidential')
+    # Simulate a legacy import that bypassed Article#ensure_account_id.
+    mismatch.account = create(:account)
+    mismatch.save!(validate: false)
+    expect(mismatch.reload.account_id).not_to eq(portal.account_id)
+    get path
+    expect(response.body).not_to include('Confidential')
+    get "/hc/#{portal.slug}/articles/#{mismatch.slug}.md"
+    expect(response).to have_http_status(:not_found)
+  end
 
-    expect do
-      service.update_export(
-        tenant_id: 'acct-1', actor_id: 'agent-1', id: first[:record][:id],
-        expected_version: 9, export_format: 'markdown'
-      )
-    end.to raise_error(Chartwebprem::RuntimePrimitives::ConflictError)
+  it 'blocks invalid pages and suspended publication' do
+    setting
+    get "#{path}?page=0"
+    expect(response).to have_http_status(:bad_request)
+    setting.update!(status: :degraded)
+    get path
+    expect(response).to have_http_status(:not_found)
+  end
 
-    usage_before = service.total_usage(tenant_id: 'acct-1')
-    service.delete_export(tenant_id: 'acct-1', id: first[:record][:id])
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(usage_before)
+  it 'allows only administrators to preview the canonical export and its digest' do
+    article
+    url = "/api/v2/chartwebprem/geo-help-center/portals/#{portal.slug}/manifest?account_id=#{account.id}"
+    get url
+    expect(response).to have_http_status(:unauthorized)
+    get url, headers: admin.create_new_auth_token
+    expect(response).to have_http_status(:ok)
+    data = response.parsed_body
+    expect(data['public_export']).to be(false)
+    expect(data['sha256']).to eq(Digest::SHA256.hexdigest(data['manifest']))
   end
 end

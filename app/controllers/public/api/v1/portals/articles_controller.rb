@@ -29,7 +29,9 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   end
 
   def show_markdown
-    return head :not_found unless @article&.published?
+    response.set_header('Cache-Control', 'private, no-store')
+    response.set_header('X-Content-Type-Options', 'nosniff')
+    return head :not_found unless markdown_available?
 
     render plain: @article.content.to_s, content_type: 'text/markdown; charset=utf-8'
   end
@@ -50,6 +52,13 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   end
 
   private
+
+  def markdown_available?
+    return false if @portal.archived? || @portal.search_indexing_disabled? || !@portal.account.active?
+    return false unless @portal.slug == params[:slug] && @article
+
+    Chartwebprem::Batch14::F68GeoHelpCenter.new(@portal).visible.exists?(id: @article.id)
+  end
 
   def limit_results
     return if list_params[:per_page].blank?
