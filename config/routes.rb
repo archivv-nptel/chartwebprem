@@ -645,6 +645,9 @@ Rails.application.routes.draw do
       end
       namespace :chartwebprem do
         get :catalog, to: 'states#catalog'
+        %w[troubleshooter-trees interactive-product-troubleshooter-decision-trees].each do |slug|
+          get "#{slug}/:id/preview", to: 'troubleshooter_trees#show', constraints: { id: /[a-f0-9-]{36}/ }
+        end
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
         JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|
           feature.values_at('path', 'alias').each do |slug|
@@ -737,6 +740,7 @@ Rails.application.routes.draw do
   end
 
   get 'hc/:slug', to: 'public/api/v1/portals#show'
+  get 'widget/:website_token/troubleshooter', to: 'public/api/v1/widget_trees#show', constraints: { website_token: /[a-zA-Z0-9_-]{1,128}/ }
   get 'hc/:slug/sitemap.xml', to: 'public/api/v1/portals#sitemap'
   get 'hc/:slug/:locale', to: 'public/api/v1/portals#show', as: :public_portal_locale
   get 'hc/:slug/:locale/search', to: 'public/api/v1/portals/search#index', as: :portal_search

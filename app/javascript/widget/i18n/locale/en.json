@@ -1,5 +1,15 @@
 {
   "COMPONENTS": {
+    "TROUBLESHOOTER": {
+      "SHARE": "Add the step messages to my chat draft for review",
+      "REMEMBER": "Remember my place in this tab for 30 minutes",
+      "STORAGE": "This tab cannot save progress. You can still continue here.",
+      "BACK": "Go back",
+      "ASK": "Talk to our team",
+      "RESTART": "Start over",
+      "RETRY": "Retry self-help",
+      "ERROR": "Self-help could not load. You can still start a conversation."
+    },
     "FILE_BUBBLE": {
       "DOWNLOAD": "Download",
       "UPLOADING": "Uploading..."

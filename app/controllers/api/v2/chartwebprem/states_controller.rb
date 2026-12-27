@@ -88,6 +88,7 @@ class Api::V2::Chartwebprem::StatesController < Api::V2::Chartwebprem::BaseContr
     value = body.fetch('payload')
     invalid! unless value.is_a?(Hash) && value.present?
     validate_json!(value)
+    ::Chartwebprem::Batch14::F70TroubleshooterTrees.validate!(value) if request.path_parameters[:feature_id] == 'R21-F70'
 
     ::Chartwebprem::RuntimePrimitives.validate_dag!(nodes: value['nodes'], edges: value['edges']) if value.key?('edges') || value.key?('nodes')
     value

@@ -1,4 +1,5 @@
 <script>
+import Troubleshooter from 'widget/components/Troubleshooter.vue';
 import TeamAvailability from 'widget/components/TeamAvailability.vue';
 import { mapGetters } from 'vuex';
 import { useRouter } from 'vue-router';
@@ -8,6 +9,7 @@ export default {
   name: 'Home',
   components: {
     ArticleContainer,
+    Troubleshooter,
     TeamAvailability,
   },
   mixins: [configMixin],
@@ -42,6 +44,7 @@ export default {
       @start-conversation="startConversation"
     />
 
+    <Troubleshooter @handoff="startConversation" />
     <ArticleContainer />
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script>
+import { takeDraft } from './treeProgress';
 import { defineAsyncComponent } from 'vue';
 import { mapGetters } from 'vuex';
 
@@ -45,7 +46,7 @@ export default {
   },
   data() {
     return {
-      userInput: '',
+      userInput: takeDraft(window.chatwootWebChannel?.websiteToken),
       showEmojiPicker: false,
       isFocused: false,
     };
