@@ -53,6 +53,6 @@ class Chartwebprem::Batch14::F70TroubleshooterTrees
   end
 
   def text?(value, limit)
-    value.is_a?(String) && value.strip.present? && value.bytesize <= limit && !value.include?("\u0000")
+    value.is_a?(String) && value.strip.present? && value.bytesize <= limit && value.exclude?("\u0000")
   end
 end
