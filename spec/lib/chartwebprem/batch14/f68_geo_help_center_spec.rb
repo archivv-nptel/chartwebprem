@@ -33,6 +33,24 @@ RSpec.describe 'Published Help Center exports', type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
+  it 'never uses an HTML preview token as permission to export a draft' do
+    article.update!(status: :draft)
+    get markdown, params: { preview_token: article.preview_token }
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).to be_empty
+    expect(response.headers['Cache-Control']).to include('no-store')
+  end
+
+  it 'returns the same empty response for a missing article and a different portal' do
+    other = create(:portal)
+    ["/hc/#{portal.slug}/articles/no-such-slug.md", "/hc/#{other.slug}/articles/#{article.slug}.md"].each do |url|
+      get url
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to be_empty
+      expect(response.headers['X-Content-Type-Options']).to eq('nosniff')
+    end
+  end
+
   it 'excludes noindex entries from the manifest and raw Markdown' do
     setting
     article.update!(meta: { noindex: true })
