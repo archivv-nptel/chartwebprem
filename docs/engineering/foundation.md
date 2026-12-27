@@ -21,6 +21,10 @@ Configure `CHARTWEBPREM_RETIRED_AUDIT_KEYS` as a secret JSON array with up to 16
 
 The Deploy Check job starts production Rails against isolated PostgreSQL and Redis with ephemeral keys on every PR. The image build and frontend jobs verify asset compilation separately. Set the GitHub repository variable `CHARTWEBPREM_REVIEW_APP_DOMAIN` to the hosted suffix (for example `herokuapp.com`) when a provisioner creates `chartwebprem-pr-<number>.<domain>`. Configured hosted checks are mandatory. With no domain, CI announces that only the runner deployment was verified. Require a hosted smoke test and restore rehearsal before a production release.
 
+## Request budget
+
+Each account starts with 120 configuration requests and recovers 20 per second. Every alias and worker shares the same Redis hash. A competing write invalidates the pending debit. The next attempt reads the new balance and charges only on a successful transaction. Exhaustion returns 429 with a retry interval. Redis errors and persistent contention after 16 attempts return 503. The real Redis concurrency specs use the application's Redis URL and isolated random keys. The balance and timestamp fields remain compatible with the previous release.
+
 ## API contract
 
 Send the single explicit `account_id` query parameter on every request. Supply the existing Chatwoot user credential. `GET /api/v2/chartwebprem/catalog` returns the allowed canonical path and roadmap alias for each ID from `config/chartwebprem_features.json`. The alias and short path share data. The path fixes the feature ID. The API refuses extra body fields.

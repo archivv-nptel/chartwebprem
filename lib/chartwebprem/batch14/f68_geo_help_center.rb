@@ -36,11 +36,22 @@ class Chartwebprem::Batch14::F68GeoHelpCenter
   private
 
   def root
-    host = @portal.custom_domain.present? ? "https://#{@portal.custom_domain}" : ChatwootApp.help_center_root
-    uri = URI.parse(host.to_s)
+    uri = public_origin
+    "#{uri.scheme}://#{uri.authority}/hc/#{ERB::Util.url_encode(@portal.slug)}"
+  end
+
+  def public_origin
+    uri = parse_origin
+    raise Chartwebprem::RuntimePrimitives::ValidationError if uri.query || uri.fragment
+    raise Chartwebprem::RuntimePrimitives::ValidationError unless ['', '/'].include?(uri.path)
     raise Chartwebprem::RuntimePrimitives::ValidationError unless uri.is_a?(URI::HTTP) && uri.host.present? && !uri.userinfo
 
-    "#{uri.scheme}://#{uri.authority}/hc/#{ERB::Util.url_encode(@portal.slug)}"
+    uri
+  end
+
+  def parse_origin
+    host = @portal.custom_domain.present? ? "https://#{@portal.custom_domain}" : ChatwootApp.help_center_root
+    URI.parse(host.to_s)
   rescue URI::InvalidURIError
     raise Chartwebprem::RuntimePrimitives::ValidationError
   end

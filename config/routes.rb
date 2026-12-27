@@ -646,6 +646,8 @@ Rails.application.routes.draw do
       namespace :chartwebprem do
         get :catalog, to: 'states#catalog'
         %w[geo-help-center geo-ready-help-center-llms-txt-md-r24-hybrid-search].each do |slug|
+          get "#{slug}/indexes/:destination/changes", to: 'geo_help_center#changes'
+          post "#{slug}/indexes/:destination/changes/:event_id/acknowledge", to: 'geo_help_center#acknowledge'
           get "#{slug}/portals/:portal_slug/manifest", to: 'geo_help_center#show'
         end
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
