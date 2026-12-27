@@ -1,9 +1,11 @@
 require 'rails_helper'
 
-RSpec.describe Chartwebprem::Persistence::ActiveRecordRepository do
+RSpec.describe 'Chartwebprem::Persistence::ActiveRecordRepository' do
   # Independent PostgreSQL connections need to see committed memberships.
   self.use_transactional_tests = false
 
+  # Resolve the current repository and its exception constants together after a Rails reload.
+  let(:repository_class) { Chartwebprem::Persistence::ActiveRecordRepository }
   let!(:account) { create(:account) }
   let!(:admin) { create(:user, account: account, role: :administrator) }
   let(:scope) { { tenant_id: account.id, actor_id: admin.id, feature_id: 'R21-F01', signing_secret: SecureRandom.hex(48) } }
@@ -21,7 +23,7 @@ RSpec.describe Chartwebprem::Persistence::ActiveRecordRepository do
     workers = Array.new(2) do |index|
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
-          repository = described_class.new(**arguments)
+          repository = repository_class.new(**arguments)
           raise 'Second database writer did not arrive' unless barrier.wait(10)
 
           yield repository, index
@@ -48,7 +50,7 @@ RSpec.describe Chartwebprem::Persistence::ActiveRecordRepository do
   end
 
   it 'rejects a competing stale update without a second usage entry or a forked chain' do
-    repo = described_class.new(**scope)
+    repo = repository_class.new(**scope)
     record, = create_record(repo)
     outcomes = race do |writer, index|
       writer.update_state(id: record.id, expected_version: 1, payload: { 'writer' => index }, status: 'active')
@@ -66,7 +68,7 @@ RSpec.describe Chartwebprem::Persistence::ActiveRecordRepository do
   end
 
   it 'cascades settings and receipts on account deletion, including read-only ledgers' do
-    create_record(described_class.new(**scope))
+    create_record(repository_class.new(**scope))
     perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) { account.destroy! }
     [Chartwebprem::StateRecord, Chartwebprem::IdempotencyRecord, Chartwebprem::UsageLedger, Chartwebprem::AuditChainEntry].each do |model|
       expect(model.exists?(tenant_id: account.id)).to be(false)

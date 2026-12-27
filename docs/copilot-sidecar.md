@@ -49,3 +49,5 @@ The five-minute scheduler marks runs with no progress for 15 minutes as degraded
 To roll back, stop new submissions, drain in-flight jobs and revert the application and workers together. Leave the table in place until retained results can be discarded. Rolling the migration back drops all run data.
 
 Agents can open `/app/accounts/:accountId/chartwebprem/copilot` to generate and review both results. An uncertain submission can be checked again with the same key. The page stops polling after two minutes and offers manual refresh. Changing accounts discards visible results.
+
+Before committing each provider result, the worker reloads the operator, conversation permissions and feature flag. An in-flight revocation stops the run without saving that output. A malformed response, a message that PostgreSQL cannot store, or a provider error triggers the review-conversation action. A quota refusal remains a distinct terminal result. Never retry a charge on the basis of response text alone.

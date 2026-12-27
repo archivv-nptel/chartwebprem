@@ -49,6 +49,21 @@ RSpec.describe CopilotSidecarJob do
     described_class.perform_now(account.id, run.id)
 
     expect(run.reload.checkpoints.last).to include('status' => 'failed', 'code' => 'R21_ACCESS_REVOKED', 'retryable' => false)
+    expect(run.checkpoints.pluck('message').compact).to be_empty
+  end
+
+  [nil, 'unparsed', [], { message: "secret\0data" }, { message: 'do not store', error_code: 503 }].each_with_index do |invalid, index|
+    it "degrades safely on invalid provider response #{index + 1}" do
+      summary = instance_double(Captain::SummaryService, perform: invalid)
+      allow(Captain::SummaryService).to receive(:new).and_return(summary)
+      expect(Captain::ReplySuggestionService).not_to receive(:new)
+
+      2.times { described_class.perform_now(account.id, run.id) }
+
+      expect(run.reload.verify!).to be_degraded
+      expect(run.checkpoints.pluck('message').compact).to be_empty
+      expect(run.checkpoints.last).to include('action' => 'review_conversation', 'retryable' => true)
+    end
   end
 
   it 'does not run a dependent task or expose provider errors after a failure' do

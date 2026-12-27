@@ -7,11 +7,14 @@ class Core::Ts::CopilotSidecarAdapter
   end
 
   def perform(task)
+    authorize!(task)
+    service_for(task).perform
+  end
+
+  def authorize!(task)
     raise Pundit::NotAuthorizedError unless @account.active? && @account.feature_enabled?('captain_tasks')
     raise Pundit::NotAuthorizedError unless ConversationPolicy.new(@context, @conversation).show?
     raise Pundit::NotAuthorizedError unless Captain::TasksPolicy.new(@context, nil).public_send("#{task}?")
-
-    service_for(task).perform
   end
 
   private
