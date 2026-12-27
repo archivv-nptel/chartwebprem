@@ -1,11 +1,14 @@
 class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::BaseController
+  # Raw Markdown has no HTML layout or preview mode. The locale wrapper would
+  # otherwise look up an article globally and render the portal error template.
+  skip_around_action :set_locale, only: :show_markdown
   before_action :ensure_custom_domain_request, only: [:show, :index, :show_markdown]
   before_action :portal
   before_action :set_portal_layout
   before_action :set_view_variant
   before_action :ensure_portal_feature_enabled
-  before_action :set_category, except: [:index, :show, :tracking_pixel]
-  before_action :set_article, only: [:show, :show_markdown]
+  before_action :set_category, except: [:index, :show, :show_markdown, :tracking_pixel]
+  before_action :set_article, only: :show
   layout 'portal'
 
   def index
@@ -29,7 +32,10 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   end
 
   def show_markdown
-    return head :not_found unless @article&.published?
+    response.set_header('Cache-Control', 'private, no-store')
+    response.set_header('X-Content-Type-Options', 'nosniff')
+    @article = public_markdown_article
+    return head :not_found unless @article
 
     render plain: @article.content.to_s, content_type: 'text/markdown; charset=utf-8'
   end
@@ -50,6 +56,13 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   end
 
   private
+
+  def public_markdown_article
+    return if @portal.archived? || @portal.search_indexing_disabled? || !@portal.account.active?
+    return unless @portal.slug == request.path_parameters[:slug]
+
+    Chartwebprem::Batch14::F68GeoHelpCenter.new(@portal).visible.find_by(slug: request.path_parameters.fetch(:article_slug))
+  end
 
   def limit_results
     return if list_params[:per_page].blank?

@@ -25,6 +25,7 @@
 #  index_portals_on_slug                   (slug) UNIQUE
 #
 class Portal < ApplicationRecord
+  include Chartwebprem::ReindexesPortal
   include Rails.application.routes.url_helpers
   include PortalConfigSchema
 

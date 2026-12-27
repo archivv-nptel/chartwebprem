@@ -35,6 +35,7 @@
 #  index_articles_on_views                  (views)
 #
 class Article < ApplicationRecord
+  include Chartwebprem::ReindexesPortal
   include PgSearch::Model
   include LlmFormattable
 

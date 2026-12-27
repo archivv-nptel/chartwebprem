@@ -645,6 +645,11 @@ Rails.application.routes.draw do
       end
       namespace :chartwebprem do
         get :catalog, to: 'states#catalog'
+        %w[geo-help-center geo-ready-help-center-llms-txt-md-r24-hybrid-search].each do |slug|
+          get "#{slug}/indexes/:destination/changes", to: 'geo_help_center#changes'
+          post "#{slug}/indexes/:destination/changes/:event_id/acknowledge", to: 'geo_help_center#acknowledge'
+          get "#{slug}/portals/:portal_slug/manifest", to: 'geo_help_center#show'
+        end
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
         JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|
           feature.values_at('path', 'alias').each do |slug|
@@ -737,6 +742,7 @@ Rails.application.routes.draw do
   end
 
   get 'hc/:slug', to: 'public/api/v1/portals#show'
+  get 'hc/:slug/llms.txt', to: 'public/api/v1/portals/exports#show', format: false
   get 'hc/:slug/sitemap.xml', to: 'public/api/v1/portals#sitemap'
   get 'hc/:slug/:locale', to: 'public/api/v1/portals#show', as: :public_portal_locale
   get 'hc/:slug/:locale/search', to: 'public/api/v1/portals/search#index', as: :portal_search
