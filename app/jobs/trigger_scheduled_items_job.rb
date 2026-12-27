@@ -19,6 +19,8 @@ class TriggerScheduledItemsJob < ApplicationJob
 
     # Job to trigger pending executions
     AutomationRules::TriggerPendingExecutionsJob.perform_later
+
+    Internal::ExpireCopilotSidecarRunsJob.perform_later
   end
 end
 

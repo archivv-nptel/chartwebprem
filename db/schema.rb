@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_27_000124) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -901,6 +901,24 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "sender_domain"], name: "idx_cw_comms_delivery_tenant_domain"
+  end
+
+  create_table "chartwebprem_core_f01_state_f01", force: :cascade do |t|
+    t.bigint "tenant_id", null: false
+    t.bigint "account_user_id", null: false
+    t.bigint "conversation_id", null: false
+    t.string "idempotency_key", limit: 128, null: false
+    t.string "status", null: false
+    t.jsonb "payload_json", default: {}, null: false
+    t.jsonb "checkpoints", default: [], null: false
+    t.string "audit_checksum", limit: 64, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_user_id"], name: "index_chartwebprem_core_f01_state_f01_on_account_user_id"
+    t.index ["conversation_id"], name: "index_chartwebprem_core_f01_state_f01_on_conversation_id"
+    t.index ["created_at"], name: "index_chartwebprem_core_f01_state_f01_on_created_at"
+    t.index ["status", "updated_at"], name: "index_copilot_sidecar_by_status_and_updated_at"
+    t.index ["tenant_id", "idempotency_key"], name: "uniq_copilot_sidecar_tenant_key", unique: true
   end
 
   create_table "chartwebprem_deployment_release_meta", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2323,6 +2341,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
   add_foreign_key "chartwebprem_cobrowse_sessions", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_collision_locks", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_comms_delivery_log", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_core_f01_state_f01", "account_users", on_delete: :cascade
+  add_foreign_key "chartwebprem_core_f01_state_f01", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_core_f01_state_f01", "conversations", on_delete: :cascade
   add_foreign_key "chartwebprem_deployment_release_meta", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_ecosystem_federation_links", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_enterprise_scim_sync", "accounts", column: "tenant_id", on_delete: :cascade

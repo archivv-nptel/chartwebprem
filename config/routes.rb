@@ -644,6 +644,14 @@ Rails.application.routes.draw do
         end
       end
       namespace :chartwebprem do
+        resources :copilot_runs, controller: 'copilot_sidecar', path: 'ts-ai-agent-co-pilot-sidecar/runs',
+                                 only: [:create, :show], constraints: { id: /[1-9]\d*/ } do
+          get :events, on: :member
+        end
+        resources :copilot_runs, controller: 'copilot_sidecar', path: 'copilot/runs', as: :short_copilot_runs,
+                                 only: [:create, :show], constraints: { id: /[1-9]\d*/ } do
+          get :events, on: :member
+        end
         get :catalog, to: 'states#catalog'
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
         JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|

@@ -10,3 +10,10 @@ export const routes = Array.from({ length: 16 }, (_, index) => {
     props: { batch },
   };
 });
+
+routes.push({
+  path: frontendURL('accounts/:accountId/chartwebprem/copilot'),
+  name: 'chartwebprem_copilot',
+  meta: { permissions: ['administrator', 'agent', 'custom_role'] },
+  component: () => import('./CopilotRuns.vue'),
+});

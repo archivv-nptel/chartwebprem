@@ -27,5 +27,24 @@
     "GONE": "This configuration is no longer available.",
     "LIMIT": "Too many requests. Wait a moment and try again.",
     "ERROR": "Could not confirm the result. Check your connection and reload to see the latest settings."
+  },
+  "CW_COPILOT": {
+    "TITLE": "Review a conversation with Captain",
+    "HELP": "Generate a summary and a draft reply. Each step can use a response credit. Nothing is sent to the customer.",
+    "ID": "Conversation number",
+    "SUBMIT": "Generate draft",
+    "EMPTY": "Enter the number from the conversation URL.",
+    "INVALID": "Enter a valid conversation number.",
+    "LOADING": "Checking the run…",
+    "QUEUED": "Waiting for a worker…",
+    "RUNNING": "Captain is working…",
+    "COMPLETED": "Review the draft before using it.",
+    "DEGRADED": "Captain stopped. Check any available results and review the conversation manually.",
+    "FAILED": "The run stopped. Check access and response credits before trying again.",
+    "DENIED": "The request was rejected. Check the conversation, your permissions and Captain settings.",
+    "UNAVAILABLE": "The result is unknown. Check the same run again.",
+    "RETRY": "Check this run",
+    "SUMMARY": "Summary",
+    "DRAFT": "Draft reply"
   }
 }
