@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_27_211200) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -992,6 +992,24 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
     t.index ["tenant_id", "procedure_name"], name: "idx_cw_mcp_proc_tenant_name"
   end
 
+  create_table "chartwebprem_operation_receipts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "account_id", null: false
+    t.integer "conversation_id", null: false
+    t.bigint "account_user_id", null: false
+    t.string "feature_id", limit: 7, null: false
+    t.uuid "configuration_id", null: false
+    t.integer "configuration_version", null: false
+    t.string "request_key", limit: 128, null: false
+    t.string "effect_key", limit: 64
+    t.jsonb "result", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "feature_id", "effect_key"], name: "idx_cwp_operation_effect", unique: true
+    t.index ["account_id", "feature_id", "request_key"], name: "idx_cwp_operation_retry", unique: true
+    t.index ["account_user_id"], name: "idx_cwp_operation_actor"
+    t.index ["conversation_id", "feature_id", "created_at"], name: "idx_cwp_ticket_history"
+  end
+
   create_table "chartwebprem_outage_banners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "tenant_id", null: false
     t.string "incident_key", null: false
@@ -1046,6 +1064,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "experiment_key"], name: "idx_cw_prompt_exp_tenant_key"
+  end
+
+  create_table "chartwebprem_prompt_observations", force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.uuid "assignment_id", null: false
+    t.uuid "receipt_id", null: false
+    t.string "outcome"
+    t.datetime "measured_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["receipt_id"], name: "index_chartwebprem_prompt_observations_on_receipt_id", unique: true
+    t.index ["tenant_id", "assignment_id"], name: "unique_prompt_presentation", unique: true
+    t.check_constraint "outcome IS NULL AND measured_at IS NULL OR outcome IS NOT NULL AND (outcome::text = ANY (ARRAY['deflected'::character varying, 'assisted'::character varying]::text[])) AND measured_at IS NOT NULL", name: "valid_prompt_outcome"
   end
 
   create_table "chartwebprem_qa_scorecards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2331,11 +2362,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
   add_foreign_key "chartwebprem_idempotency_records", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_installed_extensions", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_mcp_action_procedures", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "account_users", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "accounts", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "conversations", on_delete: :cascade
   add_foreign_key "chartwebprem_outage_banners", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_outbox_events", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_perf_benchmark_runs", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_pii_vault_records", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_prompt_experiments", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_prompt_observations", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_prompt_observations", "chartwebprem_operation_receipts", column: "receipt_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_prompt_observations", "chartwebprem_prompt_experiments", column: "assignment_id", on_delete: :cascade
   add_foreign_key "chartwebprem_qa_scorecards", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_rebac_policies", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_regional_shard_directory", "accounts", column: "tenant_id", on_delete: :cascade

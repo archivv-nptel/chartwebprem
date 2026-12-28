@@ -393,7 +393,8 @@
     "id": "R21-F66",
     "label": "R16 Prompt A/B Experimentation",
     "path": "prompt-ab-experimentation",
-    "alias": "r16-support-script-ai-prompt-ab-experimentation"
+    "alias": "r16-support-script-ai-prompt-ab-experimentation",
+    "operation": "prompt_ab_experimentation"
   },
   {
     "id": "R21-F67",

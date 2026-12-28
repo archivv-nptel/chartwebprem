@@ -26,6 +26,15 @@
     "CONFLICT": "The name already exists or this version changed. Reload before editing again.",
     "GONE": "This configuration is no longer available.",
     "LIMIT": "Too many requests. Wait a moment and try again.",
-    "ERROR": "Could not confirm the result. Check your connection and reload to see the latest settings."
+    "ERROR": "Could not confirm the result. Check your connection and reload to see the latest settings.",
+    "TICKET": "Conversation number",
+    "CHECK": "Review action",
+    "APPLY": "Run {name}",
+    "CONFIRM_TICKET": "Apply {name} to conversation {number} using these saved settings? This can change the assignment or create a record.",
+    "RESET": "Clear result and start over",
+    "PROCESSING": "Applying settings…",
+    "TICKET_INVALID": "Check the saved policy and conversation number.",
+    "OPERATION_CONFLICT": "The ticket, saved policy or prior action conflicts with this request. Reload before continuing.",
+    "OPERATION_RETRY": "Request interrupted. Retry here to check the same action."
   }
 }

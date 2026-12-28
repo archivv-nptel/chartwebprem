@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAbortableRequest } from 'dashboard/composables/useAbortableRequest';
 import Button from 'dashboard/components-next/button/Button.vue';
+import TicketOperation from './TicketOperation.vue';
 import { configurationRequest } from './configuration';
 
 const props = defineProps({ batch: { type: Number, required: true } });
@@ -230,6 +231,12 @@ function remove(item) {
             ghost
             :label="t('CW_CONFIG.CANCEL')"
             @click="deleting = null"
+          />
+          <TicketOperation
+            v-if="feature.operation && item.status === 'active'"
+            :item="item"
+            :account-id="accountId"
+            :feature="feature"
           />
         </li>
       </ul>
