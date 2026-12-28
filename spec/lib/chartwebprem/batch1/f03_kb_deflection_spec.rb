@@ -1,17 +1,16 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'securerandom'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/runtime_primitives'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch1/f03_kb_deflection'
+RSpec.describe Chartwebprem::Batch1::F03KbDeflection, type: :request do
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { admin.id }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: 'R21-F03', signing_secret: secret)
+  end
 
-RSpec.describe Chartwebprem::Batch1::F03KbDeflection do
   let(:secret) { 'test-signing-secret-must-be-at-least-32-bytes-long!' }
-  let(:tenant_a) { 'tenant-alpha' }
-  let(:tenant_b) { 'tenant-beta' }
-  let(:actor_id) { 'user-101' }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: @sqlite_path) }
   let(:circuit_breaker) { Chartwebprem::RuntimePrimitives::TenantCircuitBreaker.new(failure_threshold: 5) }
   let(:service) do
     described_class.new(
@@ -21,19 +20,12 @@ RSpec.describe Chartwebprem::Batch1::F03KbDeflection do
     )
   end
 
-  around do |example|
-    Dir.mktmpdir do |dir|
-      @sqlite_path = File.join(dir, 'f03_test.sqlite3')
-      example.run
-    end
-  end
-
   def create_sample_article(tenant: tenant_a, title: 'Password Reset Guide',
                             body: 'Users can reset their password from Settings. Verification codes expire in 10 minutes.',
-                            tags: %w[auth password], rules: ['if:reset_password'], idempotency_key: nil)
+                            tags: %w[auth password], **options)
     service.create_article(
       tenant_id: tenant, actor_id: actor_id, title: title, body: body,
-      tags: tags, rules: rules, node_id: 'node-a', idempotency_key: idempotency_key
+      tags: tags, rules: options.fetch(:rules, ['if:reset_password']), node_id: 'node-a', idempotency_key: options[:idempotency_key]
     )
   end
 
@@ -53,8 +45,7 @@ RSpec.describe Chartwebprem::Batch1::F03KbDeflection do
       expect(fetched[:payload]['title']).to eq('Password Reset Guide')
 
       listed = service.list_articles(tenant_id: tenant_a)
-      expect(listed[:total]).to eq(1)
-      expect(listed[:sla_p95_ms]).to eq(45)
+      expect(listed).to include(total: 1, sla_p95_ms: 45)
     end
 
     it 'replays Idempotency-Key without creating duplicate records' do

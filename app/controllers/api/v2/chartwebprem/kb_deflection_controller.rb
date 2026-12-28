@@ -1,170 +1,116 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::KbDeflectionController < Api::V2::Chartwebprem::OperationsController
+  after_action :notify_changes, only: %i[create update destroy delta compact]
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/batch1/f03_kb_deflection'
+  FEATURE = 'R21-F03'.freeze
+  CONTENT = %w[title body tags rules].freeze
 
-module Api
-  module V2
-    module Chartwebprem
-      # Controller for R21-F03 Knowledge-Base Autonomous Deflection API endpoints.
-      # Delegates auth/RBAC/tenant isolation to BaseController#dispatch_secured.
-      class KbDeflectionController < BaseController
-        NO_STORE_HEADERS = { 'Cache-Control' => 'no-store' }.freeze
+  def ticket
+    raise ValidationError if @data.any?
 
-        def initialize(auth_guard: nil, repository: nil, signing_secret_provider: nil, service: nil)
-          @service = service
-          super(auth_guard: auth_guard, repository: repository, signing_secret_provider: signing_secret_provider)
-        end
+    render json: { ticket: ::Chartwebprem::OperationTicket.issue(FEATURE, Current.account_user), expires_in: 300 }
+  end
 
-        def index(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'read',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = resolve_service.list_articles(
-              tenant_id: principal.tenant_id, limit: (param_val(params, :limit) || 50).to_i
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def index
+    render json: service.list_articles(tenant_id: principal[:tenant_id])
+  end
 
-        def show(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'read',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = resolve_service.get_article(tenant_id: principal.tenant_id, id: param_val(params, :id))
-            { status: 200, headers: NO_STORE_HEADERS, body: { article: data } }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: service.get_article(tenant_id: principal[:tenant_id], id: record_id)
+  end
 
-        def create(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'write',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = resolve_service.create_article(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id,
-              title: param_val(params, :title), body: param_val(params, :body),
-              tags: param_val(params, :tags) || [], rules: param_val(params, :rules) || [],
-              node_id: param_val(params, :node_id) || 'primary',
-              idempotency_key: extract_idempotency_key(headers)
-            )
-            { status: 201, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def create
+    attrs = content(fields(CONTENT, %w[title body]))
+    render_created(service.create_article(**principal, **attrs, idempotency_key: key).fetch(:article))
+  end
 
-        def update(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'write',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = dispatch_update(principal, params)
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def update
+    expected = version
+    attrs = content(fields(CONTENT))
+    render json: service.update_article(**principal, id: record_id, expected_version: expected, **attrs).fetch(:article)
+  end
 
-        def destroy(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'delete',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = resolve_service.delete_article(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id, id: param_val(params, :id)
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def delta
+    expected = version
+    attrs = fields(CONTENT + %w[lamport_clock vector_clock delta_id], %w[title body tags rules lamport_clock vector_clock delta_id])
+    content(attrs.slice(*CONTENT))
+    validate_clock(attrs)
+    render json: service.reconcile_delta(**principal, id: record_id, expected_version: expected, delta: attrs)
+  end
 
-        def deflect(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'read',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            threshold = param_val(params, :min_confidence) ||
-                        ::Chartwebprem::Batch1::F03KbDeflection::DEFAULT_MIN_CONFIDENCE
-            data = resolve_service.deflect_query(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id,
-              query: param_val(params, :query), min_confidence: threshold
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def compact
+    expected = version
+    raise ValidationError if @data.any?
 
-        def compact(headers: request_headers, params: request_params)
-          result = dispatch_secured(
-            headers: headers, required_permission: 'write',
-            requested_tenant_id: param_val(params, :tenant_id)
-          ) do |principal|
-            data = resolve_service.compact_snapshot(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id,
-              id: param_val(params, :id), expected_version: param_val(params, :expected_version)
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+    render json: service.compact_snapshot(**principal, id: record_id, expected_version: expected)
+  end
 
-        private
+  def deflect
+    portal = @data.delete('portal_id')
+    raise ValidationError unless portal.is_a?(Integer) && portal.positive?
 
-        def resolve_service
-          @service ||= ::Chartwebprem::CompositionRoot.f03_service
-        end
+    context = ::Chartwebprem::PublishedContext.new(Current.account, portal)
+    decision = service.deflect_query(**principal, **query_fields) { |articles| context.eligible(articles) }
+    source = context.references[decision[:article_id]]
+    render json: decision.merge(source: source)
+  end
 
-        def dispatch_update(principal, params)
-          delta = param_val(params, :delta)
-          if delta.is_a?(Hash)
-            resolve_service.reconcile_delta(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id,
-              id: param_val(params, :id), expected_version: param_val(params, :expected_version),
-              delta: delta
-            )
-          else
-            resolve_service.update_article(
-              tenant_id: principal.tenant_id, actor_id: principal.actor_id,
-              id: param_val(params, :id), expected_version: param_val(params, :expected_version),
-              **update_attrs(params)
-            )
-          end
-        end
+  def preview
+    result = service.deflect_query(**principal, **query_fields)
+    render json: result.except(:event).merge(decision: 'admin_preview', preview: true)
+  end
 
-        def update_attrs(params)
-          attrs = {}
-          %i[title body tags rules node_id lamport_clock vector_clock].each do |key|
-            val = param_val(params, key)
-            attrs[key] = val unless val.nil?
-          end
-          attrs
-        end
+  def destroy
+    remove
+  end
 
-        def param_val(params, key)
-          params[key] || params[key.to_s]
-        end
+  private
 
-        def extract_idempotency_key(headers)
-          return nil unless headers.respond_to?(:each)
+  def query_fields
+    attrs = fields(%w[query min_confidence], %w[query])
+    validate_text(attrs['query'], 1024)
+    confidence = attrs.fetch('min_confidence', 1)
+    raise ValidationError unless confidence.is_a?(Numeric) && confidence.between?(0, 1)
 
-          headers.each do |k, v|
-            norm = k.to_s.downcase.sub(/^http_/, '').tr('_', '-')
-            return v.to_s.strip if norm == 'idempotency-key' && !v.to_s.strip.empty?
-          end
-          nil
-        end
+    attrs.symbolize_keys
+  end
 
-        def request_headers
-          respond_to?(:request) && request ? request.headers : {}
-        end
+  def notify_changes
+    return unless response.successful? && (action_name != 'create' || response.status == 201)
 
-        def request_params
-          respond_to?(:params) ? params : {}
-        end
+    tenant = Current.account.id
+    row = Chartwebprem::AuditChainEntry.where(tenant_id: tenant, feature_id: "operations.#{FEATURE}").order(sequence: :desc).first
+    return unless row
+
+    change = { schema_version: 1, event: ::Chartwebprem::Batch1::F03KbDeflection::EVENT_TYPE, sequence: row.sequence,
+               account_id: tenant, checksum: row.entry_hash }
+    ActiveRecord.after_all_transactions_commit do
+      ActionCable.server.broadcast(KnowledgeChangesChannel.stream_name(tenant), change)
+    end
+  end
+
+  def validate_clock(attrs)
+    validate_text(attrs['delta_id'], 128)
+    vc = attrs['vector_clock']
+    raise ValidationError unless vc.is_a?(Hash) && vc.size.between?(1, 64)
+
+    vc.each_key { |node| validate_text(node, 64) }
+    raise ValidationError unless (vc.values + [attrs['lamport_clock']]).all? { |v| v.is_a?(Integer) && v.between?(1, (2**53) - 1) }
+  end
+
+  def content(attrs)
+    attrs.each do |field, value|
+      if %w[tags rules].include?(field)
+        raise ValidationError unless value.is_a?(Array) && value.size <= 64
+
+        value.each { |item| validate_text(item, 128) }
+      else
+        validate_text(value, field == 'body' ? 32_768 : 255)
       end
     end
+    attrs.symbolize_keys
+  end
+
+  def service
+    @service ||= ::Chartwebprem::Batch1::F03KbDeflection.new(repository: repository, signing_secret_provider: method(:signing_key))
   end
 end
