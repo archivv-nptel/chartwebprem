@@ -1,0 +1,32 @@
+{
+  "R38_ROUTING": {
+    "TITLE": "AI routing safeguards",
+    "DESCRIPTION": "Choose approved models. Block or redact detected secrets before sending a request to R38. Use test data only.",
+    "LOADING": "Checking policy…",
+    "RELOAD": "Reload policies",
+    "EMPTY": "No routing policies yet.",
+    "DENIED": "Administrator access is required.",
+    "INVALID": "The policy or prompt was rejected. Check the limits and remove sensitive details.",
+    "STALE": "The policy changed or this request is already in progress. Reload to check.",
+    "FAILED": "R38 is unavailable. Continue manually or retry with the same input.",
+    "NAME": "Policy name",
+    "COST": "Maximum cost per 1,000 tokens",
+    "LATENCY": "Latency limit in milliseconds",
+    "QUALITY": "Minimum quality from 0 to 1",
+    "MODE": "Sensitive data",
+    "REDACT": "Redact",
+    "BLOCK": "Block",
+    "MODELS": "Approved models",
+    "MODEL": "{name} · {price} per 1,000 tokens · {latency} ms · quality {quality}",
+    "SAVE": "Create routing policy",
+    "CHANGE": "Save routing policy",
+    "NEW": "New policy",
+    "VERSION": "{name} · Version {version}",
+    "REMOVE": "Delete policy",
+    "CONFIRM": "Confirm policy deletion",
+    "INPUT": "Test prompt",
+    "RUN": "Send test to R38",
+    "RECEIPT": "Request already delivered. Responses are not stored.",
+    "RESULT": "Checked reply from {model}"
+  }
+}

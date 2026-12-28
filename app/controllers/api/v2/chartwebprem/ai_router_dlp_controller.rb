@@ -1,138 +1,66 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::AiRouterDlpController < Api::V2::Chartwebprem::OperationsController
+  ROUTER = ::Chartwebprem::Batch2::F10AiRouterDlp
+  FEATURE = ROUTER::FEATURE_ID
+  PROVIDER = ::Chartwebprem::RoutingProvider
+  REQUEST = ::Chartwebprem::RoutingRequest
+  CATALOG = ::Chartwebprem::RouterCatalog
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  rescue_from PROVIDER::Unavailable, CATALOG::Unavailable, CircuitOpenError do
+    response.set_header('Retry-After', '5')
+    failure('OWN04_PROVIDER_UNAVAILABLE', :service_unavailable, true)
+  end
+  rescue_from PROVIDER::Rejected, REQUEST::Exhausted do
+    failure('OWN04_PROVIDER_REJECTED', :bad_gateway, false)
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # Controller for R21-F10 (R38 Unified AI Router & DLP Guardrails).
-      class AiRouterDlpController < BaseController
-        def index(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'read',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            policies = service.list_route_policies(
-              tenant_id: principal.tenant_id,
-              limit: params[:limit] || params['limit'] || 50
-            )
-            { status: 200, body: { feature_id: 'R21-F10', policies: policies } }
-          end
-          render_dispatch(result)
-        end
+  def index
+    policies = service.list_route_policies(tenant_id: Current.account.id)
+    render json: catalog.details.merge(policies: policies.map { |row| policy_view(row) })
+  end
 
-        def show(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'read',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            policy = service.get_route_policy(
-              tenant_id: principal.tenant_id,
-              id: params[:id] || params['id']
-            )
-            { status: 200, body: { feature_id: 'R21-F10', policy: policy } }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: policy_view(service.get_route_policy(tenant_id: Current.account.id, id: record_id))
+  end
 
-        def create(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            envelope = service.create_route_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              name: params[:name] || params['name'],
-              candidates: params[:candidates] || params['candidates'],
-              max_cost_per_1k: params[:max_cost_per_1k] || params['max_cost_per_1k'],
-              max_latency_ms: params[:max_latency_ms] || params['max_latency_ms'],
-              min_quality: params[:min_quality] || params['min_quality'],
-              dlp_mode: params[:dlp_mode] || params['dlp_mode'] || 'redact',
-              idempotency_key: headers['Idempotency-Key'] || headers['idempotency-key']
-            )
-            { status: 201, body: envelope }
-          end
-          render_dispatch(result)
-        end
+  def create
+    row = service.create_route_policy(**principal, **catalog.policy(@data), idempotency_key: key)
+    render_created(policy_view(row.fetch(:record)))
+  end
 
-        def update(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            envelope = service.update_route_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: params[:id] || params['id'],
-              expected_version: params[:expected_version] || params['expected_version'],
-              name: params[:name] || params['name'],
-              candidates: params[:candidates] || params['candidates'],
-              max_cost_per_1k: params[:max_cost_per_1k] || params['max_cost_per_1k'],
-              max_latency_ms: params[:max_latency_ms] || params['max_latency_ms'],
-              min_quality: params[:min_quality] || params['min_quality'],
-              dlp_mode: params[:dlp_mode] || params['dlp_mode'] || 'redact'
-            )
-            { status: 200, body: envelope }
-          end
-          render_dispatch(result)
-        end
+  def update
+    expected = version
+    row = service.update_route_policy(**principal, **catalog.policy(@data), id: record_id, expected_version: expected)
+    render json: policy_view(row.fetch(:record))
+  end
 
-        def destroy(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            deleted = service.delete_route_policy(
-              tenant_id: principal.tenant_id,
-              id: params[:id] || params['id']
-            )
-            { status: 200, body: deleted }
-          end
-          render_dispatch(result)
-        end
+  def destroy
+    service.get_route_policy(tenant_id: Current.account.id, id: record_id)
+    remove
+  end
 
-        def route_request(headers: {}, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            service = build_service
-            envelope = service.route_request(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              prompt: params[:prompt] || params['prompt'],
-              policy_id: params[:policy_id] || params['policy_id'],
-              candidates: params[:candidates] || params['candidates'],
-              max_cost_per_1k: params[:max_cost_per_1k] || params['max_cost_per_1k'],
-              max_latency_ms: params[:max_latency_ms] || params['max_latency_ms'],
-              min_quality: params[:min_quality] || params['min_quality'],
-              dlp_mode: params[:dlp_mode] || params['dlp_mode'],
-              idempotency_key: headers['Idempotency-Key'] || headers['idempotency-key']
-            )
-            { status: 200, body: envelope }
-          end
-          render_dispatch(result)
-        end
+  def complete
+    expected = version
+    prompt = validate_text(fields(%w[prompt], %w[prompt]).fetch('prompt'), 16_384)
+    result = REQUEST.new(repository, principal).call(id: record_id, version: expected, key: key, prompt: prompt)
+    render_created(result)
+  end
 
-        private
+  private
 
-        def build_service
-          ::Chartwebprem::CompositionRoot.f10_service
-        end
-      end
-    end
+  def policy_view(row)
+    row.slice(:id, :version, :payload, :replayed)
+  end
+
+  def catalog
+    @catalog ||= CATALOG.new(Current.account.id)
+  end
+
+  def service
+    @service ||= ROUTER.new(repo: repository)
+  end
+
+  def failure(code, status, retryable)
+    render json: { code: code, retryable: retryable, degraded_fallback_used: true, fallback: 'manual', correlation_id: request.request_id },
+           status: status
   end
 end

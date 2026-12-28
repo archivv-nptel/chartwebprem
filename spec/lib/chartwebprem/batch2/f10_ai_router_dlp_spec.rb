@@ -1,21 +1,16 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'fileutils'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/runtime_primitives'
-require_relative '../../../../lib/chartwebprem/batch2/f10_ai_router_dlp'
-
-RSpec.describe Chartwebprem::Batch2::F10AiRouterDlp do
-  let(:tmpdir) { Dir.mktmpdir('f10_ai_router_dlp_spec') }
-  let(:sqlite_path) { File.join(tmpdir, 'test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: sqlite_path) }
+RSpec.describe Chartwebprem::Batch2::F10AiRouterDlp, type: :request do
+  let(:account) { create(:account) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { create(:user, account: account, role: :administrator).id }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: User.find(actor_id), feature: 'R21-F10',
+                                                    signing_secret: SecureRandom.hex(32))
+  end
   let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
   let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
-
-  let(:tenant_a) { 'tenant-alpha' }
-  let(:tenant_b) { 'tenant-beta' }
-  let(:actor_id) { 'user-101' }
 
   let(:sample_candidates) do
     [
@@ -24,10 +19,6 @@ RSpec.describe Chartwebprem::Batch2::F10AiRouterDlp do
       { id: 'dominated-slow', cost_per_1k: 1.5, latency_ms: 250, quality_score: 0.85 },
       { id: 'ultra-expensive', cost_per_1k: 8.0, latency_ms: 600, quality_score: 0.95 }
     ]
-  end
-
-  after do
-    FileUtils.remove_entry(tmpdir) if tmpdir && Dir.exist?(tmpdir)
   end
 
   it 'performs full CRUD on AI routing policies with CloudEvents 1.0 envelopes' do
@@ -42,13 +33,10 @@ RSpec.describe Chartwebprem::Batch2::F10AiRouterDlp do
       dlp_mode: 'redact'
     )
 
-    expect(created[:feature_id]).to eq('R21-F10')
-    expect(created[:entity_key]).to eq('chartwebprem_ai_routing_traces_f10')
-    expect(created[:contract_version]).to eq('contracts.ai.router.openai.v1')
-    expect(created[:event]['specversion']).to eq('1.0')
-    expect(created[:event]['type']).to eq('com.meridian.r21.r38_unified_ai_router_dlp_guardrails.v1')
-    expect(created[:event]['tenantid']).to eq(tenant_a)
-    expect(created[:latency_ms]).to be >= 0
+    expect(created).to include(feature_id: 'R21-F10', entity_key: 'chartwebprem_ai_routing_traces_f10',
+                               contract_version: 'contracts.ai.router.openai.v1', latency_ms: a_value >= 0,
+                               event: hash_including('specversion' => '1.0', 'type' => 'com.meridian.r21.r38_unified_ai_router_dlp_guardrails.v1',
+                                                     'tenantid' => tenant_a))
 
     policy_id = created[:record][:id]
     fetched = service.get_route_policy(tenant_id: tenant_a, id: policy_id)
