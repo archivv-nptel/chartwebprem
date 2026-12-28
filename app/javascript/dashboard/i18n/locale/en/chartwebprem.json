@@ -1,4 +1,17 @@
 {
+  "CW_CRM": {
+    "OPEN": "View CRM account",
+    "REFRESH": "Refresh CRM account",
+    "LOADING": "Checking account…",
+    "MISSING": "No verified company snapshot for this conversation.",
+    "DENIED": "This account context is restricted.",
+    "STALE": "The snapshot has expired. Request a new publication.",
+    "FAILED": "Account context is unavailable. Try again.",
+    "AS_OF": "Updated {time}",
+    "TIER": "Plan",
+    "LIFECYCLE": "Lifecycle",
+    "REVENUE": "Annual revenue"
+  },
   "CW_CONFIG": {
     "TITLE": "Feature configurations",
     "HELP": "Save settings for this account. Saving does not run a workflow. Keep credentials and customer data out of these settings.",
