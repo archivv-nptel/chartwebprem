@@ -1,0 +1,24 @@
+{
+  "R22_PREVIEW": {
+    "TITLE": "Relationship preview",
+    "EXPLANATION": "These simulations cannot grant access. Use R22 to change live relationships.",
+    "LIVE": "R22 checks enabled",
+    "LOCAL": "Standalone permissions",
+    "SUBJECT": "Subject",
+    "RELATION": "Relation",
+    "TYPE": "Object type",
+    "ID": "Object ID",
+    "ADD": "Save preview",
+    "DELETE": "Remove preview",
+    "TRY": "Test relationship",
+    "MATCH": "Preview matched",
+    "DENY": "No matching relationship",
+    "REFRESH": "Refresh previews",
+    "LOADING": "Checking relationships…",
+    "EMPTY": "No saved relationships.",
+    "DENIED": "Administrator access is required.",
+    "CONFLICT": "The preview has changed. Refresh previews before retrying.",
+    "INVALID": "Enter a valid subject, relation and resource.",
+    "FAILED": "Relationship checks are unavailable. Retry after the service recovers."
+  }
+}
