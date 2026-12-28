@@ -1,13 +1,15 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch2/f06_voice_escalation'
-
-RSpec.describe Chartwebprem::Batch2::F06VoiceEscalation do
-  let(:tmpdir) { Dir.mktmpdir }
-  let(:db_path) { File.join(tmpdir, 'f06_test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
+RSpec.describe Chartwebprem::Batch2::F06VoiceEscalation, type: :request do
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { admin.id }
+  let(:signing_secret) { SecureRandom.hex(32) }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: 'R21-F06', signing_secret: signing_secret)
+  end
   let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
   let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
 
@@ -20,12 +22,10 @@ RSpec.describe Chartwebprem::Batch2::F06VoiceEscalation do
     ]
   end
 
-  after { FileUtils.rm_rf(tmpdir) }
-
   it 'runs predicate pushdown, bitmap intersection, and RRF fusion with CloudEvent 1.0 and SSE stream' do
     res = service.create_session(
-      tenant_id: 'acct-1',
-      actor_id: 'user-1',
+      tenant_id: tenant_a,
+      actor_id: actor_id,
       mode: 'voice_and_screen',
       conversation_id: 'conv-101',
       candidates: candidates,
@@ -39,15 +39,15 @@ RSpec.describe Chartwebprem::Batch2::F06VoiceEscalation do
     expect(res[:event]['specversion']).to eq('1.0')
     expect(res[:event]['type']).to eq(described_class::EVENT_TYPE)
 
-    sse = service.progress_stream(tenant_id: 'acct-1', id: res[:record][:id])
+    sse = service.progress_stream(tenant_id: tenant_a, id: res[:record][:id])
     expect(sse).to include('event: voice_escalation.progress')
-    expect(sse).to include('"stage":"media_ready"')
+    expect(sse).to include('"stage":"awaiting_consent"')
   end
 
   it 'switches to deterministic fallback when tenant is in degraded mode' do
-    degraded_registry.set('acct-1', true)
+    degraded_registry.set(tenant_a, enabled: true)
     res = service.create_session(
-      tenant_id: 'acct-1', actor_id: 'user-1', mode: 'voice',
+      tenant_id: tenant_a, actor_id: actor_id, mode: 'voice',
       conversation_id: 'conv-102', candidates: candidates, allowed_bitmap: %w[ag-1 ag-2]
     )
 
@@ -58,37 +58,37 @@ RSpec.describe Chartwebprem::Batch2::F06VoiceEscalation do
 
   it 'rejects unsupported escalation modes and enforces Idempotency-Key + optimistic locking + tenant isolation' do
     expect do
-      service.create_session(tenant_id: 'acct-1', actor_id: 'user-1', mode: 'hologram', conversation_id: 'c1')
+      service.create_session(tenant_id: tenant_a, actor_id: actor_id, mode: 'hologram', conversation_id: 'c1')
     end.to raise_error(ArgumentError, /Unsupported escalation mode/)
 
     first = service.create_session(
-      tenant_id: 'acct-1', actor_id: 'user-1', mode: 'voice', conversation_id: 'c2', idempotency_key: 'idem-k'
+      tenant_id: tenant_a, actor_id: actor_id, mode: 'voice', conversation_id: 'c2', idempotency_key: 'idem-k'
     )
     replay = service.create_session(
-      tenant_id: 'acct-1', actor_id: 'user-1', mode: 'voice', conversation_id: 'c2', idempotency_key: 'idem-k'
+      tenant_id: tenant_a, actor_id: actor_id, mode: 'voice', conversation_id: 'c2', idempotency_key: 'idem-k'
     )
     expect(replay[:record][:id]).to eq(first[:record][:id])
 
     expect do
-      service.get_session(tenant_id: 'acct-2', id: first[:record][:id])
+      service.get_session(tenant_id: tenant_b, id: first[:record][:id])
     end.to raise_error(Chartwebprem::RuntimePrimitives::NotFoundError)
 
     updated = service.update_session(
-      tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1, mode: 'screen_share'
+      tenant_id: tenant_a, actor_id: actor_id, id: first[:record][:id], expected_version: 1, mode: 'screen_share'
     )
     expect(updated[:record][:version]).to eq(2)
 
     expect do
       service.update_session(
-        tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1, mode: 'voice'
+        tenant_id: tenant_a, actor_id: actor_id, id: first[:record][:id], expected_version: 1, mode: 'voice'
       )
     end.to raise_error(Chartwebprem::RuntimePrimitives::ConflictError)
   end
 
   it 'deletes session without refunding immutable usage ledger' do
-    created = service.create_session(tenant_id: 'acct-1', actor_id: 'user-1', mode: 'voice', conversation_id: 'c3')
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(1)
-    service.delete_session(tenant_id: 'acct-1', id: created[:record][:id])
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(1)
+    created = service.create_session(tenant_id: tenant_a, actor_id: actor_id, mode: 'voice', conversation_id: 'c3')
+    expect(service.total_usage(tenant_id: tenant_a)).to eq(1)
+    service.delete_session(tenant_id: tenant_a, id: created[:record][:id])
+    expect(service.total_usage(tenant_id: tenant_a)).to eq(1)
   end
 end

@@ -1,72 +1,79 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::VoiceEscalationController < Api::V2::Chartwebprem::OperationsController
+  FEATURE = 'R21-F06'.freeze
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  rescue_from ForbiddenError do
+    head :forbidden
+  end
+  rescue_from ActiveRecord::RecordNotFound do
+    head :not_found
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      class VoiceEscalationController < BaseController
-        def index
-          dispatch_secured do |auth|
-            { items: service.list_sessions(tenant_id: auth[:tenant_id], limit: params.fetch(:limit, 50)) }
-          end
-        end
+  def index
+    render json: provider.page(request.path_parameters[:cursor])
+  end
 
-        def show
-          dispatch_secured do |auth|
-            service.get_session(tenant_id: auth[:tenant_id], id: params[:id])
-          end
-        end
+  def show
+    render json: session_service.present(session_service.fetch(record_id))
+  end
 
-        def create
-          dispatch_secured(required_roles: %w[administrator agent]) do |auth|
-            service.create_session(
-              tenant_id: auth[:tenant_id],
-              actor_id: auth[:actor_id],
-              mode: params[:mode],
-              conversation_id: params[:conversation_id],
-              candidates: params[:candidates] || [],
-              allowed_bitmap: params[:allowed_bitmap],
-              idempotency_key: request.headers['Idempotency-Key']
-            )
-          end
-        end
+  def create
+    attrs = fields(%w[conversation_id mode], %w[conversation_id mode])
+    display = attrs['conversation_id']
+    raise ValidationError unless display.is_a?(Integer) && display.between?(1, 2_147_483_647)
 
-        def update
-          dispatch_secured(required_roles: %w[administrator agent]) do |auth|
-            service.update_session(
-              tenant_id: auth[:tenant_id],
-              actor_id: auth[:actor_id],
-              id: params[:id],
-              expected_version: params[:expected_version],
-              mode: params[:mode],
-              status: params[:status] || 'active',
-              candidates: params[:candidates] || [],
-              allowed_bitmap: params[:allowed_bitmap]
-            )
-          end
-        end
+    ticket = Current.account.conversations.find_by!(display_id: display)
+    authorize ticket, :show?
+    render_created(session_service.request(ticket, attrs['mode'], key))
+  end
 
-        def destroy
-          dispatch_secured(required_roles: %w[administrator]) do |auth|
-            service.delete_session(tenant_id: auth[:tenant_id], id: params[:id])
-          end
-        end
+  def current
+    id = request.path_parameters.fetch(:display)
+    raise NotFoundError unless id.match?(/\A[1-9]\d{0,9}\z/)
 
-        def stream
-          dispatch_secured do |auth|
-            response.headers['Content-Type'] = 'text/event-stream'
-            { sse: service.progress_stream(tenant_id: auth[:tenant_id], id: params[:id]) }
-          end
-        end
+    ticket = Current.account.conversations.find_by!(display_id: id)
+    authorize ticket, :show?
+    row = session_service.current(ticket)
+    raise NotFoundError unless row
 
-        private
+    render json: session_service.present(session_service.fetch(row[:id]))
+  end
 
-        def service
-          @service ||= ::Chartwebprem::CompositionRoot.f06_service
-        end
-      end
-    end
+  def roster
+    names = %w[inbox_id eligible observed_at]
+    render_created(provider.roster(fields(names, names), key))
+  end
+
+  def callback
+    expected = version
+    attrs = fields(%w[event room], %w[event room])
+    render json: provider.callback(record_id, expected, attrs['event'], attrs['room'])
+  end
+
+  def stop
+    expected = version
+    raise ValidationError if @data.any?
+
+    render json: session_service.change(record_id, expected, 'stop')
+  end
+
+  def join
+    raise ValidationError if @data.any?
+
+    render json: session_service.join_link(record_id, 'host')
+  end
+
+  def exchange
+    token = validate_text(fields(%w[token], %w[token]).fetch('token'), 2048)
+    render json: provider.exchange(token)
+  end
+
+  private
+
+  def session_service
+    @session_service ||= ::Chartwebprem::VoiceSession.new(Current.account_user)
+  end
+
+  def provider
+    ::Chartwebprem::VoiceProvider.new(Current.account_user, repository)
   end
 end

@@ -1,11 +1,12 @@
 <script>
 import { mapGetters } from 'vuex';
 
+import VoiceInvitation from '../components/VoiceInvitation.vue';
 import ChatFooter from '../components/ChatFooter.vue';
 import ConversationWrap from '../components/ConversationWrap.vue';
 
 export default {
-  components: { ChatFooter, ConversationWrap },
+  components: { ChatFooter, ConversationWrap, VoiceInvitation },
   computed: {
     ...mapGetters({
       groupedMessages: 'conversation/getGroupedConversation',
@@ -24,6 +25,7 @@ export default {
     <div class="flex flex-1 overflow-auto">
       <ConversationWrap :grouped-messages="groupedMessages" />
     </div>
+    <VoiceInvitation />
     <ChatFooter class="px-5" />
   </div>
 </template>
