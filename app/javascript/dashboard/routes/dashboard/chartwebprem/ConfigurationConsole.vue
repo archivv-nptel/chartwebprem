@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAbortableRequest } from 'dashboard/composables/useAbortableRequest';
 import Button from 'dashboard/components-next/button/Button.vue';
+import OperationPanel from './OperationPanel.vue';
 import { configurationRequest } from './configuration';
 
 const props = defineProps({ batch: { type: Number, required: true } });
@@ -23,6 +24,13 @@ const editing = ref(null);
 const deleting = ref(null);
 const page = ref(1);
 const feature = computed(() => catalog.value[selected.value]);
+const operations = import.meta.glob('./operations/*.js', {
+  eager: true,
+  import: 'default',
+});
+const operation = computed(
+  () => operations['./operations/' + (feature.value?.path ?? '') + '.js']
+);
 let submission;
 
 function resetForm() {
@@ -189,6 +197,13 @@ function remove(item) {
     />
     <template v-if="feature">
       <h2 class="my-3 text-lg font-medium">{{ feature.label }}</h2>
+      <OperationPanel
+        v-if="operation"
+        :key="[accountId, feature.id].join('-')"
+        :account-id="accountId"
+        :feature="feature"
+        :definition="operation"
+      />
       <p>{{ t('CW_CONFIG.USAGE', { usage }) }}</p>
       <p v-if="!isPending && !error && !items.length">
         {{ t('CW_CONFIG.EMPTY') }}
