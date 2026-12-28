@@ -1,125 +1,95 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::CrmSidebarController < Api::V2::Chartwebprem::OperationsController
+  FEATURE = 'R21-F05'.freeze
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/batch1/f05_crm_sidebar'
+  rescue_from ForbiddenError do
+    head :forbidden
+  end
+  rescue_from ActiveRecord::RecordNotFound do
+    head :not_found
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # API v2 controller for R21-F05 (R26 CRM Account Context Sidebar).
-      # Delegates authentication and tenant isolation strictly to BaseController#dispatch_secured.
-      class CrmSidebarController < Api::V2::Chartwebprem::BaseController
-        NO_STORE_HEADERS = { 'Cache-Control' => 'no-store', 'Pragma' => 'no-cache' }.freeze
+  def index
+    render json: service.list_profiles(tenant_id: principal[:tenant_id])
+  end
 
-        def index(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'read') do |principal|
-            data = service.list_profiles(tenant_id: principal.tenant_id, limit: params[:limit] || params['limit'] || 50)
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def ticket
+    raise ValidationError if @data.any?
 
-        def show(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'read') do |principal|
-            decrypt = %w[true 1].include?((params[:decrypt] || params['decrypt']).to_s.downcase)
-            data = service.get_profile(
-              tenant_id: principal.tenant_id,
-              id: params[:id] || params['id'],
-              decrypt_sensitive: decrypt
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+    render json: { ticket: ::Chartwebprem::OperationTicket.issue(FEATURE, Current.account_user), expires_in: 300 }
+  end
 
-        def create(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'write') do |principal|
-            data = service.create_profile(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              account_ref: params[:account_ref] || params['account_ref'],
-              fields: params[:fields] || params['fields'] || {},
-              rules: params[:rules] || params['rules'] || {},
-              idempotency_key: idempotency_key_from(headers, params)
-            )
-            { status: 201, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: service.get_profile(tenant_id: principal[:tenant_id], id: record_id)
+  end
 
-        def update(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'write') do |principal|
-            data = service.update_profile(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: params[:id] || params['id'],
-              expected_version: params[:expected_version] || params['expected_version'],
-              fields: params[:fields] || params['fields'],
-              rules: params[:rules] || params['rules'],
-              status: params[:status] || params['status']
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
+  def create
+    attrs = fields(%w[company_id rules fields], %w[company_id rules])
+    id = attrs.delete('company_id')
+    raise ValidationError unless id.is_a?(Integer) && id.between?(1, (2**63) - 1)
 
-        def destroy(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'delete') do |principal|
-            data = service.delete_profile(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: params[:id] || params['id']
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
-
-        def evaluate(headers: request_headers, params: request_params)
-          result = dispatch_secured(headers: headers, required_permission: 'read') do |principal|
-            data = service.evaluate_rules(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: params[:id] || params['id'],
-              context: params[:context] || params['context'] || {}
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
-
-        def audit_chain(headers: request_headers, params: request_params)
-          _ = params
-          result = dispatch_secured(headers: headers, required_permission: 'read') do |principal|
-            data = service.verify_audit_chain(tenant_id: principal.tenant_id)
-            { status: 200, headers: NO_STORE_HEADERS, body: data }
-          end
-          render_dispatch(result)
-        end
-
-        private
-
-        def service
-          ::Chartwebprem::CompositionRoot.f05_service
-        end
-
-        def idempotency_key_from(headers, params)
-          normalized = (headers || {}).transform_keys { |k| k.to_s.downcase.sub(/^http_/, '').tr('_', '-') }
-          normalized['idempotency-key'] || params[:idempotency_key] || params['idempotency_key']
-        end
-
-        def request_headers
-          return request.headers.to_h if respond_to?(:request) && request.respond_to?(:headers)
-
-          {}
-        end
-
-        def request_params
-          return params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : params if respond_to?(:params)
-
-          {}
-        end
-      end
+    company = Company.where(account_id: Current.account.id).find(id)
+    Current.account.with_lock do
+      render_created(service.create_profile(**principal, **validated(attrs), account_ref: "company:#{company.id}", idempotency_key: key))
     end
+  end
+
+  def update
+    expected = version
+    attrs = validated(fields(%w[fields rules]))
+    render json: service.update_profile(**principal, **attrs, id: record_id, expected_version: expected)
+  end
+
+  def check
+    facts = fields(%w[context], %w[context]).fetch('context')
+    raise ValidationError unless facts.is_a?(Hash)
+
+    render json: service.evaluate_rules(**principal, id: record_id, context: facts)
+  end
+
+  def audit
+    result = service.verify_audit_chain(tenant_id: principal[:tenant_id])
+    render json: result, status: result[:valid] ? :ok : :conflict
+  end
+
+  def publish
+    raise ForbiddenError unless Current.account_user.user_id.to_s == ENV['CHARTWEBPREM_R26_PUBLISHER_ID']
+
+    render_created(feed.publish(request.raw_post, request.headers['X-R26-Signature'], key))
+  end
+
+  def context
+    display = request.path_parameters.fetch(:display)
+    raise NotFoundError unless display.match?(/\A[1-9]\d{0,9}\z/)
+
+    conversation = Current.account.conversations.find_by!(display_id: display)
+    authorize conversation, :show?
+    render json: feed.read(conversation)
+  end
+
+  def destroy
+    service.get_profile(tenant_id: principal[:tenant_id], id: record_id)
+    remove
+  end
+
+  private
+
+  def validated(attrs)
+    values = attrs.fetch('fields', {})
+    raise ValidationError unless values.is_a?(Hash) && values.size <= 64
+
+    values.each do |name, value|
+      raise ValidationError unless name.match?(/\A[a-z][a-z0-9_]{0,47}\z/)
+
+      validate_text(value)
+    end
+    attrs.symbolize_keys
+  end
+
+  def service
+    @service ||= ::Chartwebprem::Batch1::F05CrmSidebar.new(repo: repository)
+  end
+
+  def feed
+    ::Chartwebprem::CrmContext.new(Current.account_user, repository)
   end
 end

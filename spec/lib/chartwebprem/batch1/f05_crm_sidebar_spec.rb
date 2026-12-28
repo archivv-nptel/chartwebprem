@@ -1,23 +1,18 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'fileutils'
-require 'json'
-require 'sqlite3'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/batch1/f05_crm_sidebar'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-
-RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
-  let(:signing_secret) { 's' * 40 }
-  let(:tmpdir) { Dir.mktmpdir('r21_f05_spec') }
-  let(:sqlite_path) { File.join(tmpdir, 'f05.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: sqlite_path) }
+RSpec.describe Chartwebprem::Batch1::F05CrmSidebar, type: :request do
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { admin.id }
+  let(:signing_secret) { SecureRandom.hex(32) }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: 'R21-F05', signing_secret: signing_secret)
+  end
   let(:service) do
     described_class.new(repo: repo, signing_secret_provider: -> { signing_secret })
   end
-  let(:tenant_a) { 'tenant-alpha' }
-  let(:tenant_b) { 'tenant-beta' }
-  let(:actor_id) { 'actor-001' }
   let(:acyclic_rules) do
     {
       'nodes' => [
@@ -32,20 +27,16 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
     }
   end
 
-  after { FileUtils.rm_rf(tmpdir) }
-
   it 'creates, reads, lists, updates, and deletes CRM account context profiles' do
     created = service.create_profile(
       tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_100',
       fields: { 'tier' => 'enterprise', 'tax_id' => 'US-99-123456' }, rules: acyclic_rules
     )
     profile_id = created[:profile][:id]
-    expect(created[:cloud_event]['specversion']).to eq('1.0')
-    expect(created[:cloud_event]['type']).to eq(described_class::CLOUD_EVENT_TYPE)
+    expect(created[:cloud_event]).to include('specversion' => '1.0', 'type' => described_class::CLOUD_EVENT_TYPE)
 
     fetched = service.get_profile(tenant_id: tenant_a, id: profile_id, decrypt_sensitive: true)
-    expect(fetched[:account_ref]).to eq('acct_100')
-    expect(fetched[:decrypted_fields]['tax_id']).to eq('US-99-123456')
+    expect(fetched).to include(account_ref: 'acct_100', decrypted_fields: { 'tax_id' => 'US-99-123456' })
 
     list = service.list_profiles(tenant_id: tenant_a)
     expect(list[:profiles].map { |p| p[:id] }).to include(profile_id)
@@ -58,8 +49,7 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
     expect(updated[:profile][:fields]['tier']).to eq('strategic')
 
     deleted = service.delete_profile(tenant_id: tenant_a, actor_id: actor_id, id: profile_id)
-    expect(deleted[:deleted]).to be(true)
-    expect(deleted[:usage_total]).to eq(2)
+    expect(deleted).to include(deleted: true, usage_total: 2)
   end
 
   it 'evaluates DAG rules in topological order' do
@@ -110,12 +100,10 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
       fields: { 'tier' => 'standard' }, rules: acyclic_rules
     )
     profile_id = created[:profile][:id]
-    db = SQLite3::Database.new(sqlite_path)
-    row = db.get_first_row('SELECT payload_json FROM chartwebprem_feature_states WHERE id = ?', [profile_id])
-    tampered = JSON.parse(row[0])
+    row = Chartwebprem::StateRecord.find(profile_id)
+    tampered = row.payload.deep_dup
     tampered['fields']['tier'] = 'vip_forged'
-    db.execute('UPDATE chartwebprem_feature_states SET payload_json = ? WHERE id = ?', [JSON.generate(tampered), profile_id])
-    db.close
+    row.update!(payload: tampered)
 
     expect do
       service.get_profile(tenant_id: tenant_a, id: profile_id)
@@ -127,9 +115,7 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
       tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_enc',
       fields: { 'billing_email' => 'secret@meridian.example', 'region' => 'IN' }
     )
-    db = SQLite3::Database.new(sqlite_path)
-    raw = db.get_first_value('SELECT payload_json FROM chartwebprem_feature_states WHERE id = ?', [created[:profile][:id]])
-    db.close
+    raw = Chartwebprem::StateRecord.find(created[:profile][:id]).payload.to_json
     expect(raw).not_to include('secret@meridian.example')
     expect(raw).to include('AES-256-GCM')
 
@@ -147,9 +133,10 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
     expect(clean[:valid]).to be(true)
     expect(clean[:checked]).to eq(2)
 
-    db = SQLite3::Database.new(sqlite_path)
-    db.execute("UPDATE chartwebprem_audit_chains SET action = 'tampered_op' WHERE tenant_id = ?", [tenant_a])
-    db.close
+    entry = Chartwebprem::AuditChainEntry.find_by!(tenant_id: tenant_a)
+    expect { entry.update!(action: 'tampered_op') }.to raise_error(ActiveRecord::ReadOnlyRecord)
+    sql = Chartwebprem::AuditChainEntry.sanitize_sql_array(['UPDATE chartwebprem_audit_chains SET action = ? WHERE id = ?', 'tampered_op', entry.id])
+    Chartwebprem::AuditChainEntry.connection.execute(sql)
 
     tampered = service.verify_audit_chain(tenant_id: tenant_a)
     expect(tampered[:valid]).to be(false)
@@ -158,10 +145,10 @@ RSpec.describe Chartwebprem::Batch1::F05CrmSidebar do
 
   it 'replays identical profile for matching Idempotency-Key' do
     first = service.create_profile(
-      tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_idem', idempotency_key: 'idem-key-123'
+      tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_idem', fields: { 'tax_id' => 'private' }, idempotency_key: 'idem-key-123'
     )
     second = service.create_profile(
-      tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_idem', idempotency_key: 'idem-key-123'
+      tenant_id: tenant_a, actor_id: actor_id, account_ref: 'acct_idem', fields: { 'tax_id' => 'private' }, idempotency_key: 'idem-key-123'
     )
     expect(second[:profile][:id]).to eq(first[:profile][:id])
   end
