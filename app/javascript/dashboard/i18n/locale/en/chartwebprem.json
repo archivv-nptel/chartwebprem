@@ -27,5 +27,29 @@
     "GONE": "This configuration is no longer available.",
     "LIMIT": "Too many requests. Wait a moment and try again.",
     "ERROR": "Could not confirm the result. Check your connection and reload to see the latest settings."
+  },
+  "CW_OP": {
+    "messages": "Received messages",
+    "articles": "Knowledge base articles",
+    "policies": "Escalation policies",
+    "body": "Content",
+    "title": "Article title",
+    "name": "Policy name",
+    "channel": "Channel",
+    "priority": "Priority",
+    "first_response_minutes": "First response in minutes",
+    "resolution_minutes": "Resolution in minutes",
+    "POLICY": "Escalation policy",
+    "START": "Ticket opened at local time",
+    "QUESTION": "Customer request",
+    "deflect": "Find a cited answer",
+    "preview": "Preview citations from this account",
+    "evaluate": "Evaluate and notify subscribers",
+    "ADD": "Add record",
+    "BUSY": "Updating records…",
+    "AGENT": "No supporting passage found. Send this request to an agent.",
+    "INVALID": "Check the inputs and try again.",
+    "ERROR": "The result could not be confirmed. Reload to check the saved records.",
+    "EMPTY": "No records yet."
   }
 }
