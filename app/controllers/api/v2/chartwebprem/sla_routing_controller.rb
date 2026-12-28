@@ -1,107 +1,72 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::SlaRoutingController < Api::V2::Chartwebprem::OperationsController
+  FEATURE = 'R21-F04'.freeze
+  REQUIRED = %w[name priority first_response_minutes resolution_minutes].freeze
+  POLICY = (REQUIRED + %w[warning_threshold_pct routing_targets]).freeze
+  EVALUATION = %w[policy_id source_text created_at evaluated_at first_responded_at resolved_at].freeze
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/batch1/f04_sla_routing'
+  def index
+    rows = service.list_policies(tenant_id: principal[:tenant_id])
+    render json: { policies: rows, count: rows.length }
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # REST API controller for R21-F04 (SLA Timers & Escalation Routing).
-      # Delegates authentication/RBAC/tenant isolation exclusively to BaseController#dispatch_secured.
-      class SlaRoutingController < BaseController
-        NO_STORE_HEADERS = { 'Cache-Control' => 'no-store' }.freeze
+  def show
+    render json: service.get_policy(tenant_id: principal[:tenant_id], id: record_id)
+  end
 
-        def initialize(auth_guard: nil, repository: nil, signing_secret_provider: nil, service: nil)
-          @service = service
-          super(auth_guard: auth_guard, repository: repository, signing_secret_provider: signing_secret_provider)
-        end
+  def create
+    render_created(service.create_policy(**principal, params: policy(fields(POLICY, REQUIRED)), idempotency_key: key))
+  end
 
-        def index(headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'read', requested_tenant_id: params['tenant_id']) do |principal|
-            limit = (params['limit'] || 50).to_i
-            policies = f04_service.list_policies(tenant_id: principal.tenant_id, limit: limit)
-            { status: 200, headers: NO_STORE_HEADERS, body: { policies: policies, count: policies.length } }
-          end
-          render_dispatch(result)
-        end
+  def update
+    expected = version
+    render json: service.update_policy(**principal, id: record_id, expected_version: expected, params: policy(fields(POLICY)))
+  end
 
-        def show(id:, headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'read', requested_tenant_id: params['tenant_id']) do |principal|
-            policy = f04_service.get_policy(tenant_id: principal.tenant_id, id: id)
-            { status: 200, headers: NO_STORE_HEADERS, body: { policy: policy } }
-          end
-          render_dispatch(result)
-        end
+  def evaluate
+    attrs = fields(EVALUATION, %w[policy_id source_text created_at])
+    attrs.each { |field, value| validate_text(value, field == 'source_text' ? 16_384 : 64) }
+    render_created(service.evaluate_escalation(**principal, params: attrs, idempotency_key: key))
+  end
 
-        def create(headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'write', requested_tenant_id: params['tenant_id']) do |principal|
-            policy = f04_service.create_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              params: params,
-              idempotency_key: idempotency_key(headers)
-            )
-            { status: 201, headers: NO_STORE_HEADERS, body: { policy: policy } }
-          end
-          render_dispatch(result)
-        end
+  def watch
+    revision = version
+    display = fields(%w[conversation_id], %w[conversation_id]).fetch('conversation_id')
+    raise ValidationError unless display.is_a?(Integer) && display.positive?
 
-        def update(id:, headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'write', requested_tenant_id: params['tenant_id']) do |principal|
-            expected = params['expected_version'] || params[:expected_version]
-            policy = f04_service.update_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: id,
-              expected_version: expected,
-              params: params
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: { policy: policy } }
-          end
-          render_dispatch(result)
-        end
+    ticket = Current.account.conversations.find_by!(display_id: display)
+    authorize ticket, :show?
+    watcher = ::Chartwebprem::SlaWatch.new(Current.account, Current.account_user.user)
+    render_created(watcher.schedule(ticket, record_id, revision, key))
+  end
 
-        def destroy(id:, headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'delete', requested_tenant_id: params['tenant_id']) do |principal|
-            outcome = f04_service.delete_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: id
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: outcome }
-          end
-          render_dispatch(result)
-        end
+  def destroy
+    remove_policy
+  end
 
-        def evaluate(headers: {}, params: {})
-          result = dispatch_secured(headers: headers, required_permission: 'write', requested_tenant_id: params['tenant_id']) do |principal|
-            evaluation = f04_service.evaluate_escalation(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              params: params,
-              idempotency_key: idempotency_key(headers)
-            )
-            { status: 200, headers: NO_STORE_HEADERS, body: { evaluation: evaluation } }
-          end
-          render_dispatch(result)
-        end
+  private
 
-        private
+  def remove_policy
+    service.get_policy(tenant_id: principal[:tenant_id], id: record_id)
+    remove
+  end
 
-        def f04_service
-          @service || ::Chartwebprem::CompositionRoot.f04_service
-        end
-
-        def idempotency_key(headers)
-          return nil unless headers.respond_to?(:each)
-
-          headers.each do |key, value|
-            norm = key.to_s.downcase.sub(/^http_/, '').tr('_', '-')
-            return value.to_s.strip if norm == 'idempotency-key' && !value.to_s.strip.empty?
-          end
-          nil
-        end
-      end
+  def policy(attrs)
+    attrs.slice('name', 'priority').each_value { |v| validate_text(v, 120) }
+    attrs.slice('first_response_minutes', 'resolution_minutes', 'warning_threshold_pct').each_value do |v|
+      raise ValidationError unless v.is_a?(Integer) && v.between?(1, 525_600)
     end
+    validate_targets(attrs.fetch('routing_targets', {}))
+    attrs
+  end
+
+  def validate_targets(targets)
+    raise ValidationError unless targets.is_a?(Hash) && (targets.keys - ::Chartwebprem::Batch1::F04SlaRouting::ESCALATION_TIERS).empty?
+
+    targets.each_value { |value| validate_text(value, 128) }
+  end
+
+  def service
+    @service ||= ::Chartwebprem::Batch1::F04SlaRouting.new(repository: repository,
+                                                           primary_evaluator: ::Chartwebprem::SlaEvaluator.new(Current.account))
   end
 end

@@ -1,30 +1,16 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'digest'
-require 'fileutils'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/auth_guard'
-require_relative '../../../../lib/chartwebprem/runtime_primitives'
-require_relative '../../../../lib/chartwebprem/batch1/f04_sla_routing'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../app/controllers/api/v2/chartwebprem/sla_routing_controller'
-
-RSpec.describe Chartwebprem::Batch1::F04SlaRouting do
+RSpec.describe Chartwebprem::Batch1::F04SlaRouting, type: :request do
   subject(:service) do
-    Chartwebprem::Batch1::F04SlaRouting.new(
+    described_class.new(
       repository: repository,
       signing_secret_provider: -> { signing_secret },
       primary_evaluator: primary_evaluator
     )
   end
 
+  let(:account) { create(:account) }
   let(:signing_secret) { 's' * 40 }
-  let(:tmpdir) { Dir.mktmpdir('cw_f04_spec') }
-  let(:sqlite_path) { File.join(tmpdir, 'f04_test.sqlite3') }
-  let(:repository) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: sqlite_path) }
-  let(:tenant_a) { 'tenant-alpha' }
-  let(:tenant_b) { 'tenant-beta' }
-  let(:actor_id) { 'user-101' }
   let(:primary_evaluator) { nil }
   let(:valid_policy_params) do
     {
@@ -36,16 +22,19 @@ RSpec.describe Chartwebprem::Batch1::F04SlaRouting do
       routing_targets: { 'L3' => 'sre-pager' }
     }
   end
-
-  after { FileUtils.rm_rf(tmpdir) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { admin.id }
+  let(:repository) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: 'R21-F04', signing_secret: signing_secret)
+  end
 
   describe 'CRUD lifecycle' do
-    it 'creates, reads, lists, updates, and deletes an SLA policy' do
+    it 'creates, reads and lists an SLA policy' do
       created = service.create_policy(tenant_id: tenant_a, actor_id: actor_id, params: valid_policy_params)
-      expect(created[:entity_key]).to eq('chartwebprem_core_f04_state_f04')
-      expect(created[:version]).to eq(1)
-      expect(created[:event]['specversion']).to eq('1.0')
-      expect(created[:event]['type']).to eq('com.meridian.r21.sla_timers_escalation_routing.v1')
+      expect(created).to include(entity_key: 'chartwebprem_core_f04_state_f04', version: 1)
+      expect(created[:event]).to include('specversion' => '1.0', 'type' => 'com.meridian.r21.sla_timers_escalation_routing.v1')
 
       fetched = service.get_policy(tenant_id: tenant_a, id: created[:id])
       expect(fetched[:payload]['name']).to eq('Enterprise Critical SLA')
@@ -53,7 +42,10 @@ RSpec.describe Chartwebprem::Batch1::F04SlaRouting do
 
       listed = service.list_policies(tenant_id: tenant_a)
       expect(listed.map { |r| r[:id] }).to include(created[:id])
+    end
 
+    it 'checks the updated window and preserves the usage record on deletion' do
+      created = service.create_policy(tenant_id: tenant_a, actor_id: actor_id, params: valid_policy_params)
       updated = service.update_policy(
         tenant_id: tenant_a, actor_id: actor_id, id: created[:id],
         expected_version: 1, params: { name: 'Enterprise P0 SLA', first_response_minutes: 10 }
@@ -153,8 +145,7 @@ RSpec.describe Chartwebprem::Batch1::F04SlaRouting do
       expect(payload['timers']['first_response_due_at']).to eq('2026-12-20T10:15:00Z')
       expect(payload['timers']['resolution_due_at']).to eq('2026-12-20T12:00:00Z')
       expect(payload['timers']['first_response_remaining_seconds']).to eq(-900)
-      expect(payload['breach_state']).to eq('breached')
-      expect(payload['escalation_tier']).to eq('EXECUTIVE')
+      expect(payload).to include('breach_state' => 'breached', 'escalation_tier' => 'EXECUTIVE')
       expect(payload['confidence']).to be_between(0.0, 1.0)
 
       span = payload['source_spans'].first
@@ -226,46 +217,6 @@ RSpec.describe Chartwebprem::Batch1::F04SlaRouting do
 
       expect(result[:payload]['engine_mode']).to eq('r38_structured_output')
       expect(result[:payload]['confidence']).to eq(1.0)
-    end
-  end
-
-  describe Api::V2::Chartwebprem::SlaRoutingController do
-    let(:auth_guard) do
-      Chartwebprem::AuthGuard.new(
-        token_lookup: ->(raw_token:, **_rest) { raw_token == 'tok-valid' ? { actor_id: actor_id, tenant_id: tenant_a } : nil },
-        membership_lookup: ->(actor_id:, tenant_id:) { { actor_id: actor_id, tenant_id: tenant_id, roles: ['admin'] } },
-        signing_secret_provider: -> { signing_secret }
-      )
-    end
-    let(:controller) do
-      described_class.new(auth_guard: auth_guard, repository: repository, signing_secret_provider: -> { signing_secret }, service: service)
-    end
-    let(:auth_headers) { { 'Authorization' => 'Bearer tok-valid' } }
-
-    it 'creates and lists policies with Cache-Control: no-store' do
-      res = controller.create(headers: auth_headers, params: valid_policy_params.transform_keys(&:to_s))
-      expect(res[:status]).to eq(201)
-      expect(res[:headers]['Cache-Control']).to eq('no-store')
-
-      idx = controller.index(headers: auth_headers)
-      expect(idx[:status]).to eq(200)
-      expect(idx[:body][:count]).to eq(1)
-    end
-
-    it 'returns 400 on validation error and 409 on version conflict' do
-      bad = controller.create(headers: auth_headers, params: { 'name' => '', 'priority' => 'low' })
-      expect(bad[:status]).to eq(400)
-
-      created = controller.create(headers: auth_headers, params: valid_policy_params.transform_keys(&:to_s))
-      policy_id = created[:body][:policy][:id]
-      conflict = controller.update(id: policy_id, headers: auth_headers, params: { 'expected_version' => 99, 'name' => 'Stale' })
-      expect(conflict[:status]).to eq(409)
-    end
-
-    it 'rejects spoofed tenant header mismatch with 403' do
-      spoofed = auth_headers.merge('X-Tenant-Id' => tenant_b)
-      res = controller.index(headers: spoofed)
-      expect(res[:status]).to eq(403)
     end
   end
 end

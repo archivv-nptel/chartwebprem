@@ -92,3 +92,13 @@ remove_orphan_conversations_job:
   cron: '0 */12 * * *'
   class: 'Internal::RemoveOrphanConversationsJob'
   queue: housekeeping
+
+chartwebprem_sla_callbacks:
+  cron: '* * * * *'
+  class: 'Chartwebprem::SlaCallbackJob'
+  queue: medium
+
+chartwebprem_sla_deadlines:
+  cron: '* * * * *'
+  class: 'Chartwebprem::SlaDeadlineJob'
+  queue: medium

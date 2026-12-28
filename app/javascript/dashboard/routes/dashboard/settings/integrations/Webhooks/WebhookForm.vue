@@ -2,7 +2,6 @@
 import { useVuelidate } from '@vuelidate/core';
 import { required, url, minLength } from '@vuelidate/validators';
 import wootConstants from 'dashboard/constants/globals';
-import { getI18nKey } from 'dashboard/routes/dashboard/settings/helper/settingsHelper';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import { useAlert } from 'dashboard/composables';
 import { useConfig } from 'dashboard/composables/useConfig';
@@ -21,6 +20,7 @@ const SUPPORTED_WEBHOOK_EVENTS = [
   'contact_updated',
   'conversation_typing_on',
   'conversation_typing_off',
+  'sla_escalation_evaluated',
 ];
 
 export default {
@@ -68,6 +68,46 @@ export default {
     };
   },
   computed: {
+    eventLabels() {
+      return {
+        conversation_created: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONVERSATION_CREATED'
+        ),
+        conversation_status_changed: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONVERSATION_STATUS_CHANGED'
+        ),
+        conversation_updated: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONVERSATION_UPDATED'
+        ),
+        message_created: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.MESSAGE_CREATED'
+        ),
+        message_updated: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.MESSAGE_UPDATED'
+        ),
+        webwidget_triggered: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.WEBWIDGET_TRIGGERED'
+        ),
+        contact_created: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONTACT_CREATED'
+        ),
+        contact_updated: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONTACT_UPDATED'
+        ),
+        conversation_typing_on: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONVERSATION_TYPING_ON'
+        ),
+        conversation_typing_off: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.CONVERSATION_TYPING_OFF'
+        ),
+        sla_escalation_evaluated: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.SLA_ESCALATION_EVALUATED'
+        ),
+        inbox_updated: this.$t(
+          'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS.INBOX_UPDATED'
+        ),
+      };
+    },
     hasSecret() {
       return !!this.value.secret;
     },
@@ -95,7 +135,6 @@ export default {
       await copyTextToClipboard(this.value.secret);
       useAlert(this.$t('INTEGRATION_SETTINGS.WEBHOOK.SECRET.COPY_SUCCESS'));
     },
-    getI18nKey,
   },
 };
 </script>
@@ -172,14 +211,7 @@ export default {
             class="mr-2"
           />
           <label :for="event" class="text-sm">
-            {{
-              `${$t(
-                getI18nKey(
-                  'INTEGRATION_SETTINGS.WEBHOOK.FORM.SUBSCRIPTIONS.EVENTS',
-                  event
-                )
-              )} (${event})`
-            }}
+            {{ `${eventLabels[event]} (${event})` }}
           </label>
         </div>
       </div>
