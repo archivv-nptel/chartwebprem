@@ -32,6 +32,18 @@ describe BaseTokenService do
       expect(invalid_service.decode_token).to eq({})
     end
 
+    it 'refuses a signed token until its validity window begins' do
+      freeze_time do
+        valid_from = 1.minute.from_now
+        signed = described_class.new(payload: payload.merge(nbf: valid_from.to_i)).generate_token
+        service = described_class.new(token: signed)
+
+        expect(service.decode_token).to eq({})
+        travel_to(valid_from)
+        expect(service.decode_token).to include(user_id: 1)
+      end
+    end
+
     it 'returns empty hash for expired token' do
       expired_payload = { user_id: 1, exp: 1.minute.ago.to_i }
       expired_token = JWT.encode(expired_payload, Rails.application.secret_key_base, 'HS256')

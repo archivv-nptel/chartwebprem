@@ -1,4 +1,16 @@
 {
+  "RESOLUTION_SURVEY": {
+    "UNKNOWN": "Check the current survey status before trying again.",
+    "REFRESH": "Refresh status",
+    "ASK": "May we send one optional survey through R22 after this chat is resolved?",
+    "TYPE": "Survey type",
+    "CSAT": "Satisfaction (1–5)",
+    "NPS": "Recommendation (0–10)",
+    "ACCEPT": "Send one survey",
+    "DECLINE": "No thanks",
+    "WITHDRAW": "Withdraw consent",
+    "STATUS": "Survey {status}"
+  },
   "COMPONENTS": {
     "FILE_BUBBLE": {
       "DOWNLOAD": "Download",

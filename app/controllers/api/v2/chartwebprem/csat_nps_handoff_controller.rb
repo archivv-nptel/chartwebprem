@@ -1,165 +1,90 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::CsatNpsHandoffController < Api::V2::Chartwebprem::OperationsController
+  INVITATION = ::Chartwebprem::SurveyInvitation
+  FEATURE = INVITATION::FEATURE
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  rescue_from ActiveRecord::RecordNotFound do
+    head :not_found
+  end
+  rescue_from ::Chartwebprem::SurveyPublisher::Unavailable do
+    head :service_unavailable
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # REST + SSE API controller for R21-F07 (CSAT/NPS Handoff to R22 Surveys).
-      class CsatNpsHandoffController < Api::V2::Chartwebprem::BaseController
-        def initialize(auth_guard: nil, repository: nil, signing_secret_provider: nil, service: nil)
-          super(
-            auth_guard: auth_guard,
-            repository: repository,
-            signing_secret_provider: signing_secret_provider
-          )
-          @service = service
-        end
+  def show
+    display = request.path_parameters.fetch(:display)
+    raise NotFoundError unless display.match?(/\A[1-9]\d{0,9}\z/)
 
-        def index(headers: {}, requested_tenant_id: nil, limit: 50)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:read',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            handoffs = f07_service.list_handoffs(tenant_id: principal.tenant_id, limit: limit)
-            { status: 200, body: { handoffs: handoffs, count: handoffs.length } }
-          end
-          render_dispatch(result)
-        end
+    ticket = Current.account.conversations.find_by!(display_id: display)
+    authorize ticket, :show?
+    invitation = INVITATION.new(ticket)
+    render json: invitation.details(invitation.event)
+  end
 
-        def show(id:, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:read',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            handoff = f07_service.get_handoff(tenant_id: principal.tenant_id, id: id)
-            { status: 200, body: { record: handoff } }
-          end
-          render_dispatch(result)
-        end
+  def receive
+    return head :forbidden unless Current.account_user.user_id.to_s == ENV['CHARTWEBPREM_R22_SURVEY_USER_ID']
 
-        def create(params:, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:write',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            idempotency_key = headers['Idempotency-Key'] || headers['idempotency-key']
-            response = f07_service.create_handoff(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              survey_type: param_fetch(params, :survey_type),
-              score: param_fetch(params, :score),
-              conversation_id: param_fetch(params, :conversation_id),
-              target: param_fetch(params, :target) || 'r22_surveys_primary',
-              comment: param_fetch(params, :comment),
-              metadata: param_fetch(params, :metadata) || {},
-              idempotency_key: idempotency_key,
-              signing_secret: optional_signing_secret
-            )
-            { status: 201, body: response }
-          rescue ArgumentError => e
-            raise ::Chartwebprem::RuntimePrimitives::ValidationError, e.message
-          end
-          render_dispatch(result)
-        end
+    return head :forbidden unless authentic?
 
-        def update(id:, params:, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:write',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            response = f07_service.update_handoff(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: id,
-              expected_version: param_fetch(params, :expected_version),
-              target: param_fetch(params, :target),
-              status: param_fetch(params, :status),
-              score: param_fetch(params, :score),
-              comment: param_fetch(params, :comment),
-              metadata: param_fetch(params, :metadata),
-              attempt: param_fetch(params, :attempt),
-              signing_secret: optional_signing_secret
-            )
-            { status: 200, body: response }
-          rescue ArgumentError => e
-            raise ::Chartwebprem::RuntimePrimitives::ValidationError, e.message
-          end
-          render_dispatch(result)
-        end
+    score = fields(%w[score], %w[score]).fetch('score')
+    raise ValidationError unless key == record_id
 
-        def destroy(id:, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:write',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            deleted = f07_service.delete_handoff(tenant_id: principal.tenant_id, id: id)
-            { status: 200, body: deleted }
-          end
-          render_dispatch(result)
-        end
-
-        def dispatch_survey(id:, params: {}, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:write',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            response = f07_service.dispatch_handoff(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: id,
-              target: param_fetch(params, :target),
-              simulate_failure: param_fetch(params, :simulate_failure) ? true : false,
-              signing_secret: optional_signing_secret
-            )
-            { status: 200, body: response }
-          rescue ArgumentError => e
-            raise ::Chartwebprem::RuntimePrimitives::ValidationError, e.message
-          end
-          render_dispatch(result)
-        end
-
-        def stream(id:, headers: {}, requested_tenant_id: nil)
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:f07:read',
-            requested_tenant_id: requested_tenant_id
-          ) do |principal|
-            sse_body = f07_service.progress_stream(tenant_id: principal.tenant_id, id: id)
-            {
-              status: 200,
-              headers: { 'Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache' },
-              body: sse_body
-            }
-          end
-          render_dispatch(result)
-        end
-
-        private
-
-        def f07_service
-          @service ||= ::Chartwebprem::CompositionRoot.f07_service
-        end
-
-        def optional_signing_secret
-          return nil unless @signing_secret_provider || !ENV['CHARTWEBPREM_SIGNING_SECRET'].to_s.empty?
-
-          signing_secret!
-        end
-
-        def param_fetch(params, key)
-          return nil unless params.is_a?(Hash)
-
-          params.key?(key) ? params[key] : params[key.to_s]
-        end
-      end
+    Current.account.with_lock do
+      row = invitation
+      row.with_lock { render_created(record_result(row, score)) }
     end
+  end
+
+  def retry_delivery
+    raise ValidationError if @data.any?
+
+    row = invitation
+    row.with_lock do
+      raise ConflictError unless row.status == 'failed' && owner(row).deliverable?(row)
+
+      row.update!(status: 'pending', attempts: 0)
+    end
+    ::Chartwebprem::SurveyInvitationJob.perform_later(row.id)
+    head :accepted
+  end
+
+  private
+
+  def authentic?
+    timestamp = request.headers['X-Survey-Timestamp'].to_s
+    secret = ENV['CHARTWEBPREM_R22_SURVEY_SECRET'].to_s
+    return false unless secret.bytesize >= 32 && timestamp.match?(/\A[0-9]{10}\z/) && (timestamp.to_i - Time.current.to_i).abs <= 300
+
+    message = [timestamp, Current.account.id, record_id, request.raw_post].join('.')
+    expected = ::Chartwebprem::RuntimePrimitives.hmac_sha256(secret, message)
+    ActiveSupport::SecurityUtils.secure_compare(expected, request.headers['X-Survey-Signature'].to_s)
+  end
+
+  def invitation
+    INVITATION.events.where(tenant_id: Current.account.id).find(record_id)
+  end
+
+  def owner(row)
+    ticket = Current.account.conversations.find(row.payload.fetch('ticket'))
+    authorize ticket, :show?
+    INVITATION.new(ticket)
+  end
+
+  def validate_score!(row, score)
+    raise ConflictError unless %w[delivered answered].include?(row.status) && owner(row).owned?(row)
+    raise ConflictError unless INVITATION.enabled?(Current.account.id)
+
+    type = row.payload.fetch('survey_type')
+    range = type == 'csat' ? (1..5) : (0..10)
+    raise ValidationError unless score.is_a?(Integer) && range.cover?(score)
+
+    type
+  end
+
+  def record_result(row, score)
+    type = validate_score!(row, score)
+    service = INVITATION::SERVICE.new(repo: repository)
+    result = service.create_handoff(**principal, survey_type: type, score: score, conversation_id: row.payload['ticket'],
+                                                 target: row.id, idempotency_key: row.id)
+    row.update!(status: 'answered') unless result[:record][:replayed]
+    result[:record].slice(:id, :version, :replayed)
   end
 end

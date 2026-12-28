@@ -144,6 +144,8 @@ class Conversation < ApplicationRecord
   before_create :ensure_waiting_since
   after_create :mark_contact_as_lead
 
+  after_update :sync_survey_invitation, if: :saved_change_to_status?
+  after_update_commit :enqueue_survey_invitation, if: :saved_change_to_status?
   after_update_commit :execute_after_update_commit_callbacks
   after_create_commit :notify_conversation_creation
   after_create_commit :load_attributes_created_by_db_triggers
@@ -274,6 +276,19 @@ class Conversation < ApplicationRecord
   end
 
   private
+
+  def sync_survey_invitation
+    return unless Chartwebprem::SurveyInvitation.enabled?(account_id)
+
+    Chartwebprem::SurveyInvitation.new(self).resolution_changed
+  end
+
+  def enqueue_survey_invitation
+    return unless resolved? && Chartwebprem::SurveyInvitation.enabled?(account_id)
+
+    row = Chartwebprem::SurveyInvitation.new(self).event
+    Chartwebprem::SurveyInvitationJob.perform_later(row.id) if row&.status == 'pending'
+  end
 
   def execute_after_update_commit_callbacks
     handle_resolved_status_change
