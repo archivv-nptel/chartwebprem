@@ -1,4 +1,28 @@
 {
+  "VOICE_SESSION": {
+    "TITLE": "Live support",
+    "START": "Request consent",
+    "CHECK": "Check invitation",
+    "REFRESH": "Refresh status",
+    "ALLOW": "I agree to this session",
+    "DECLINE": "Decline",
+    "JOIN": "Open secure call",
+    "STOP": "End session",
+    "MODE": "Session type",
+    "VOICE": "Voice",
+    "SCREEN": "Screen sharing",
+    "BOTH": "Voice and screen sharing",
+    "CONSENT": "Only share what you intend to show. You can end the session at any time. Your browser will ask before using your microphone or screen.",
+    "PENDING": "Waiting for consent",
+    "AUTHORIZED": "Waiting for the call provider",
+    "READY": "Ready to join",
+    "ENDED": "This invitation is closed.",
+    "BUSY": "Checking…",
+    "DENIED": "A verified, eligible conversation is required.",
+    "MISSING": "No active invitation.",
+    "CONFLICT": "Session changed or expired. Refresh to check.",
+    "ERROR": "Could not reach live support. Try again."
+  },
   "COMPONENTS": {
     "FILE_BUBBLE": {
       "DOWNLOAD": "Download",

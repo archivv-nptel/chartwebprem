@@ -19,6 +19,7 @@ import ConversationInfo from './ConversationInfo.vue';
 import CustomAttributes from './customAttributes/CustomAttributes.vue';
 import SharedFiles from './SharedFiles.vue';
 import Draggable from 'vuedraggable';
+import VoiceInvitation from '../chartwebprem/VoiceInvitation.vue';
 import MacrosList from './Macros/List.vue';
 import ShopifyOrdersList from 'dashboard/components/widgets/conversation/ShopifyOrdersList.vue';
 import SidebarActionsHeader from 'dashboard/components-next/SidebarActionsHeader.vue';
@@ -152,6 +153,13 @@ onMounted(() => {
     />
     <ContactInfo :contact="contact" :channel-type="channelType" />
     <div class="px-2 pb-8 list-group">
+      <VoiceInvitation
+        v-if="
+          channelType === 'Channel::WebWidget' &&
+          currentChat.meta?.hmac_verified
+        "
+        :conversation-id="conversationId"
+      />
       <Draggable
         :list="conversationSidebarItems"
         animation="200"
