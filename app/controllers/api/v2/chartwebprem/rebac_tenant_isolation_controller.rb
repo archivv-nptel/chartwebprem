@@ -1,175 +1,66 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::RebacTenantIsolationController < Api::V2::Chartwebprem::OperationsController
+  SERVICE = ::Chartwebprem::Batch2::F09RebacTenantIsolation
+  FEATURE = SERVICE::FEATURE_ID
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  def index
+    rows = service.list_policies(tenant_id: Current.account.id, limit: 100)
+    render json: { policies: rows, enforced: ::Chartwebprem::RelationshipGuard.enabled?(Current.account) }
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # Controller for R21-F09: R22 Authzed ReBAC & Tenant Isolation.
-      class RebacTenantIsolationController < Api::V2::Chartwebprem::BaseController
-        def index(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.read',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            policies = service.list_policies(
-              tenant_id: principal.tenant_id,
-              limit: (req_params[:limit] || req_params['limit'] || 50).to_i,
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id'],
-              actor_id: principal.actor_id
-            )
-            { status: 200, body: { feature_id: 'R21-F09', policies: policies } }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: service.get_policy(tenant_id: Current.account.id, id: record_id)
+  end
 
-        def show(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.read',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            policy = service.get_policy(
-              tenant_id: principal.tenant_id,
-              id: req_params[:id] || req_params['id'],
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id'],
-              actor_id: principal.actor_id
-            )
-            { status: 200, body: { feature_id: 'R21-F09', policy: policy } }
-          end
-          render_dispatch(result)
-        end
+  def create
+    row = service.create_policy(**principal, **tuple, idempotency_key: key)
+    render_created(row.fetch(:record))
+  end
 
-        def create(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.write',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            envelope = service.create_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              subject: req_params[:subject] || req_params['subject'],
-              relation: req_params[:relation] || req_params['relation'],
-              object_type: req_params[:object_type] || req_params['object_type'],
-              object_id: req_params[:object_id] || req_params['object_id'],
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id'],
-              idempotency_key: req_headers['Idempotency-Key'] || req_headers['idempotency-key']
-            )
-            { status: 201, body: envelope }
-          end
-          render_dispatch(result)
-        end
+  def update
+    expected = version
+    row = service.update_policy(**principal, id: record_id, expected_version: expected, **tuple)
+    render json: row.fetch(:record)
+  end
 
-        def update(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.write',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            envelope = service.update_policy(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: req_params[:id] || req_params['id'],
-              expected_version: req_params[:expected_version] || req_params['expected_version'],
-              subject: req_params[:subject] || req_params['subject'],
-              relation: req_params[:relation] || req_params['relation'],
-              object_type: req_params[:object_type] || req_params['object_type'],
-              object_id: req_params[:object_id] || req_params['object_id'],
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-            )
-            { status: 200, body: envelope }
-          end
-          render_dispatch(result)
-        end
+  def destroy
+    expected = version
+    raise ValidationError if @data.any?
 
-        def destroy(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.write',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            deleted = service.delete_policy(
-              tenant_id: principal.tenant_id,
-              id: req_params[:id] || req_params['id'],
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id'],
-              actor_id: principal.actor_id
-            )
-            { status: 200, body: deleted }
-          end
-          render_dispatch(result)
-        end
+    service.delete_policy(tenant_id: Current.account.id, id: record_id, expected_version: expected)
+    head :no_content
+  end
 
-        def check(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.check',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            evaluation = service.check_permission(
-              tenant_id: principal.tenant_id,
-              subject: req_params[:subject] || req_params['subject'],
-              relation: req_params[:relation] || req_params['relation'],
-              object_type: req_params[:object_type] || req_params['object_type'],
-              object_id: req_params[:object_id] || req_params['object_id'],
-              requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id'],
-              actor_id: principal.actor_id
-            )
-            { status: evaluation[:allowed] ? 200 : 403, body: evaluation }
-          end
-          render_dispatch(result)
-        end
+  def check
+    requested = @data.delete('requested_tenant_id') { Current.account.id.to_s }
+    validate_text(requested, 32)
+    result = service.check_permission(tenant_id: Current.account.id, requested_tenant_id: requested, **tuple)
+    render json: result.merge(preview: true), status: result[:incident_id] ? :forbidden : :ok
+  end
 
-        def replay_outbox(headers: nil, params: nil)
-          req_headers = headers || extract_headers
-          req_params = params || extract_params
-          result = dispatch_secured(
-            headers: req_headers,
-            required_permission: 'rebac.admin',
-            requested_tenant_id: req_params[:tenant_id] || req_params['tenant_id']
-          ) do |principal|
-            replayed = service.replay_outbox(tenant_id: principal.tenant_id)
-            { status: 200, body: replayed }
-          end
-          render_dispatch(result)
-        end
+  def invalidate
+    raise ForbiddenError unless ::Chartwebprem::RelationshipInvalidationJob.publisher?(principal[:actor_id])
 
-        private
+    token = validate_text(fields(%w[zed_token], %w[zed_token]).fetch('zed_token'), 1024)
+    raise ValidationError unless ::Chartwebprem::AuthzedClient::TOKEN.match?(token)
 
-        def service
-          @service ||= if @repository
-                         ::Chartwebprem::CompositionRoot.f09_service(repo: @repository)
-                       else
-                         ::Chartwebprem::CompositionRoot.f09_service
-                       end
-        end
+    row = ::Chartwebprem::RelationshipInvalidationJob.record(repository, principal, token, key)
+    render_created(row.slice(:id, :version, :replayed))
+  end
 
-        def extract_headers
-          return {} unless respond_to?(:request) && request
+  def replay
+    raise ValidationError if @data.any?
 
-          request.headers.to_h
-        end
+    count = ::Chartwebprem::RelationshipInvalidationJob.enqueue_pending(Current.account.id)
+    render json: service.replay_outbox(tenant_id: Current.account.id).merge(invalidations_enqueued: count)
+  end
 
-        def extract_params
-          return {} unless respond_to?(:params) && params
+  private
 
-          params.to_h
-        end
-      end
-    end
+  def service
+    @service ||= SERVICE.new(repo: repository, actor_id: principal.fetch(:actor_id))
+  end
+
+  def tuple
+    fields(SERVICE::FIELDS, SERVICE::FIELDS).symbolize_keys
   end
 end

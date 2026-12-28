@@ -1,5 +1,6 @@
 class Api::V1::AccountsController < Api::BaseController
   include AuthHelper
+  include RelationshipAuthorization
   include MfaEnforcementGuard
 
   skip_before_action :authenticate_user!, :set_current_user, :handle_with_exception,
@@ -12,6 +13,7 @@ class Api::V1::AccountsController < Api::BaseController
   before_action :validate_token_api_access, if: :authenticate_by_access_token?, except: [:create]
   before_action :check_account_mfa_enforcement, if: :authenticate_by_access_token?, except: [:create]
   before_action :check_authorization, except: [:create]
+  before_action(except: [:create]) { authorize_relationship!(@account) }
 
   rescue_from CustomExceptions::Account::InvalidEmail,
               CustomExceptions::Account::InvalidParams,

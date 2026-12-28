@@ -2,10 +2,13 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
   include Events::Types
   include DateRangeHelper
   include HmacConcern
+  include ScopedConversationAccess
   include ConversationCustomAttributesConcern
   include ConversationAssignmentTargetsConcern
 
   before_action :conversation, except: [:index, :meta, :search, :create, :filter]
+  before_action(only: [:index, :meta, :search, :filter]) { authorize_relationship!(Current.account, 'list_conversations') }
+  before_action(only: [:create]) { authorize_relationship!(Current.account, 'create_conversation') }
   before_action :validate_assignment_targets, :inbox, :contact, :contact_inbox, only: [:create]
 
   ATTACHMENT_RESULTS_PER_PAGE = 100
@@ -184,11 +187,6 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
       @conversation.assignee = Current.user if Current.user.agent?
       @conversation.save!
     end
-  end
-
-  def conversation
-    @conversation ||= Current.account.conversations.find_by!(display_id: params[:id])
-    authorize @conversation, :show?
   end
 
   def inbox
