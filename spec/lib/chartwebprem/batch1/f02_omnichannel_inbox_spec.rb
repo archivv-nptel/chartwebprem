@@ -1,14 +1,6 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'digest'
-require 'json'
-require 'securerandom'
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/runtime_primitives'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch1/f02_omnichannel_inbox'
-
-RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
+RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox, type: :request do
   subject(:service) do
     described_class.new(
       repo: repo,
@@ -19,18 +11,19 @@ RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
     )
   end
 
-  let(:tmpdir) { Dir.mktmpdir('r21_f02_spec') }
-  let(:db_path) { File.join(tmpdir, 'f02_inbox.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
+  let(:account) { create(:account) }
   let(:signing_secret) { 'k' * 40 }
-  let(:tenant_a) { 'tenant-alpha' }
-  let(:tenant_b) { 'tenant-beta' }
-  let(:actor_a) { 'actor-1' }
   let(:circuit_breaker) { Chartwebprem::RuntimePrimitives::TenantCircuitBreaker.new(failure_threshold: 3, window_seconds: 30) }
   let(:rate_limiter) { Chartwebprem::RuntimePrimitives::TenantRateLimiter.new(capacity: 50, refill_per_sec: 1.0) }
   let(:max_inflight) { 4 }
-
-  after { FileUtils.rm_rf(tmpdir) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:tenant_a) { account.id.to_s }
+  let(:other) { create(:account) }
+  let(:tenant_b) { other.id.to_s }
+  let(:actor_a) { admin.id }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: 'R21-F02', signing_secret: signing_secret)
+  end
 
   describe 'chunked ingestion & CloudEvents 1.0' do
     %w[web whatsapp email].each do |channel|
@@ -53,14 +46,13 @@ RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
         expect(result[:record][:payload]['channel']).to eq(channel)
         expect(result[:record][:payload]['checksum_sha256']).to eq(sha)
         expect(result[:ingestion][:chunks]).to be > 1
-        expect(result[:event]['specversion']).to eq('1.0')
-        expect(result[:event]['type']).to eq(described_class::EVENT_TYPE)
+        expect(result[:event]).to include('specversion' => '1.0', 'type' => described_class::EVENT_TYPE)
         expect(result[:event]['tenantid']).to eq(tenant_a)
         expect(result[:usage_total]).to eq(1)
       end
     end
 
-    it 'rejects mismatched expected_sha256 with ArgumentError' do
+    it 'rejects mismatched expected_sha256 with a validation error' do
       expect do
         service.create_message(
           tenant_id: tenant_a,
@@ -69,7 +61,7 @@ RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
           body: 'tampered payload',
           expected_sha256: '0' * 64
         )
-      end.to raise_error(ArgumentError, /checksum mismatch/)
+      end.to raise_error(Chartwebprem::RuntimePrimitives::ValidationError, /checksum mismatch/)
     end
 
     it 'rejects unsupported channel with ValidationError' do
@@ -88,16 +80,18 @@ RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
     let(:max_inflight) { 1 }
 
     it 'raises RateLimitError when max_inflight slots are saturated' do
-      service.instance_variable_set(:@inflight_count, 1)
-
-      expect do
-        service.create_message(
-          tenant_id: tenant_a,
-          actor_id: actor_a,
-          channel: 'web',
-          body: 'over capacity'
-        )
-      end.to raise_error(Chartwebprem::RuntimePrimitives::RateLimitError, /backpressure/)
+      Chartwebprem::Batch1::InboxCapacity.with_slot(1) do
+        expect do
+          service.create_message(
+            tenant_id: tenant_a,
+            actor_id: actor_a,
+            channel: 'web',
+            body: 'over capacity'
+          )
+        end.to raise_error(Chartwebprem::RuntimePrimitives::RateLimitError, /backpressure/)
+        expect(service.inflight_count).to eq(1)
+      end
+      expect(service.inflight_count).to eq(0)
     end
   end
 
@@ -208,12 +202,15 @@ RSpec.describe Chartwebprem::Batch1::F02OmnichannelInbox do
         service.create_message(tenant_id: tenant_a, actor_id: actor_a, channel: 'web', body: 'blocked')
       end.to raise_error(Chartwebprem::RuntimePrimitives::CircuitOpenError)
 
-      ok = service.create_message(tenant_id: tenant_b, actor_id: 'actor-b', channel: 'web', body: 'allowed')
-      expect(ok[:record][:tenant_id]).to eq(tenant_b)
+      owner = create(:user, account: other, role: :administrator)
+      storage = Chartwebprem::Persistence::DomainRepository.new(account: other, user: owner, feature: 'R21-F02', signing_secret: signing_secret)
+      isolated = described_class.new(repo: storage, circuit_breaker: circuit_breaker)
+      ok = isolated.create_message(tenant_id: tenant_b, actor_id: owner.id, channel: 'web', body: 'allowed')
+      expect(ok[:record][:tenant_id].to_s).to eq(tenant_b)
     end
 
     it 'enforces per-tenant rate limiter capacity' do
-      limiter = Chartwebprem::RuntimePrimitives::TenantRateLimiter.new(capacity: 1, refill_per_sec: 0.0)
+      limiter = Chartwebprem::RuntimePrimitives::TenantRateLimiter.new(capacity: 1, refill_per_sec: 0.01)
       limited_service = described_class.new(repo: repo, rate_limiter: limiter)
 
       limited_service.create_message(tenant_id: tenant_a, actor_id: actor_a, channel: 'web', body: 'first')
