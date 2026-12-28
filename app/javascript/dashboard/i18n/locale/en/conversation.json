@@ -1,4 +1,15 @@
 {
+  "RESOLUTION_SURVEY": {
+    "TITLE": "Resolution survey",
+    "LOADING": "Checking invitation…",
+    "TRIED": "{kind} · {status} · Attempts {count}",
+    "REFRESH": "Refresh survey",
+    "RETRY": "Retry delivery",
+    "EMPTY": "No survey invitation.",
+    "DENIED": "Access denied.",
+    "CONFLICT": "Survey changed. Refresh to review.",
+    "ERROR": "Unable to load survey. Please retry."
+  },
   "CONVERSATION": {
     "REFERRAL": {
       "AD_LABEL": "Ad",

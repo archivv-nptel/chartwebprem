@@ -571,6 +571,7 @@ Rails.application.routes.draw do
       resource :notification_subscriptions, only: [:create, :destroy]
 
       namespace :widget do
+        resource :survey_invitation, only: [:show, :create]
         resource :direct_uploads, only: [:create]
         resource :config, only: [:create]
         resources :campaigns, only: [:index]
@@ -645,6 +646,9 @@ Rails.application.routes.draw do
       end
       namespace :chartwebprem do
         get :catalog, to: 'states#catalog'
+        Rails.root.glob('config/routes/chartwebprem/*.rb').sort.each do |route_file|
+          draw "chartwebprem/#{route_file.basename('.rb')}"
+        end
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
         JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|
           feature.values_at('path', 'alias').each do |slug|

@@ -1,13 +1,15 @@
 <script>
 import { mapGetters } from 'vuex';
 
+import SurveyInvitation from '../components/SurveyInvitation.vue';
 import ChatFooter from '../components/ChatFooter.vue';
 import ConversationWrap from '../components/ConversationWrap.vue';
 
 export default {
-  components: { ChatFooter, ConversationWrap },
+  components: { ChatFooter, ConversationWrap, SurveyInvitation },
   computed: {
     ...mapGetters({
+      latestMessage: 'conversation/getLastMessage',
       groupedMessages: 'conversation/getGroupedConversation',
     }),
   },
@@ -24,6 +26,10 @@ export default {
     <div class="flex flex-1 overflow-auto">
       <ConversationWrap :grouped-messages="groupedMessages" />
     </div>
+    <SurveyInvitation
+      v-if="latestMessage?.conversation_id"
+      :key="latestMessage.conversation_id"
+    />
     <ChatFooter class="px-5" />
   </div>
 </template>
