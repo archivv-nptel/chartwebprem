@@ -95,4 +95,79 @@ RSpec.describe 'R21-F66 ticket operation', type: :request do
     submit
     expect(response).to have_http_status(:conflict)
   end
+
+  context 'with presentation and outcome services' do
+    let(:token) { { 'Authorization' => "Bearer #{admin.access_token.token}" } }
+    let(:receipt) { records.sole }
+    let(:events) { Chartwebprem::OutboxEvent.where(tenant_id: account.id, feature_id: 'R21-F66') }
+
+    before do
+      account.enable_features!('api_and_webhooks')
+      submit
+    end
+
+    around do |example|
+      with_modified_env('CHARTWEBPREM_R16_PROMPT_USER_ID' => admin.id.to_s, 'CHARTWEBPREM_R07_PROMPT_USER_ID' => admin.id.to_s) { example.run }
+    end
+
+    def observe(event, options = {}, credentials = token)
+      path = "/api/v2/chartwebprem/prompt-ab-experimentation/#{setting.id}/operations/#{receipt.id}/observe?account_id=#{account.id}"
+      post path, params: { arm: receipt.result['arm'], event: event, expected_version: 1 }.merge(options), headers: credentials, as: :json
+    end
+
+    it 'counts one actual presentation and a single eligible deflection without customer data' do
+      expect(events).to be_empty
+      observe('deflected')
+      expect(response).to have_http_status(:conflict)
+      observe('presented')
+      expect(response).to have_http_status(:created)
+      observe('presented')
+      expect(response).to have_http_status(:ok)
+      observe('deflected')
+      expect(response).to have_http_status(:conflict)
+    end
+
+    it 'publishes one terminal outcome and no personal information' do
+      observe('presented')
+      travel 2.seconds do
+        ticket.update!(status: :resolved)
+        observe('deflected')
+        expect(response).to have_http_status(:created)
+        observe('deflected')
+        expect(response).to have_http_status(:ok)
+        observe('assisted')
+        expect(response).to have_http_status(:conflict)
+      end
+      expect(events.pluck(:payload).pluck('event')).to match_array(%w[presented deflected])
+      expect(events.pluck(:payload).flat_map(&:keys).uniq).to match_array(%w[arm assignment_id event experiment_id version observed_at])
+    end
+
+    it 'fails closed on invalid arms, inactive settings, spoofed subjects and revoked consent' do
+      observe('presented', {}, headers)
+      expect(response).to have_http_status(:forbidden)
+      observe('presented', contact_id: ticket.contact_id)
+      expect(response).to have_http_status(:bad_request)
+      observe('presented', arm: receipt.result['arm'] == 'control' ? 'treatment' : 'control')
+      expect(response).to have_http_status(:conflict)
+      ticket.contact.update!(blocked: true)
+      observe('presented')
+      expect(response).to have_http_status(:conflict)
+      setting.update!(status: 'degraded')
+      observe('presented')
+      expect(response).to have_http_status(:conflict)
+      expect(events).to be_empty
+    end
+
+    it 'does not count an assisted resolution as a deflection' do
+      observe('presented')
+      travel 1.minute do
+        ticket.update!(first_reply_created_at: Time.current, status: :resolved)
+        observe('deflected')
+        expect(response).to have_http_status(:conflict)
+        observe('assisted')
+        expect(response).to have_http_status(:created)
+      end
+      expect(events.count).to eq(2)
+    end
+  end
 end
