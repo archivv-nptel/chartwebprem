@@ -169,6 +169,16 @@ RSpec.describe Account do
   describe 'feature flag columns' do
     let(:account) { described_class.new(name: 'Test Account') }
 
+    it 'keeps the conversation lease and Captain approvals independent across reloads' do
+      account = create(:account)
+      account.enable_features!(:conversation_reply_lock)
+      expect(account.reload.feature_enabled?(:captain_hitl_approvals)).to be(false)
+      account.enable_features!(:captain_hitl_approvals)
+      account.disable_features!(:conversation_reply_lock)
+      expect(account.reload.feature_enabled?(:captain_hitl_approvals)).to be(true)
+      expect(account.feature_enabled?(:conversation_reply_lock)).to be(false)
+    end
+
     it 'configures the account feature flag extension column' do
       expect(described_class.flag_columns).to include('feature_flags', 'feature_flags_ext_1')
       expect(described_class.flag_mapping['feature_flags_ext_1']).to eq(
@@ -189,7 +199,16 @@ RSpec.describe Account do
         feature_copilot_workflows: 1 << 14,
         feature_shopify_custom_apps: 1 << 15,
         feature_captain_mcp_servers: 1 << 16,
-        feature_last_message_sort: 1 << 17
+        feature_last_message_sort: 1 << 17,
+        feature_conversation_reply_lock: 1 << 18,
+        feature_captain_hitl_approvals: 1 << 19,
+        feature_captain_mcp_enterprise: 1 << 20,
+        feature_captain_agentic_playbooks: 1 << 21,
+        feature_captain_byom_routing: 1 << 22,
+        feature_captain_simulations: 1 << 23,
+        feature_captain_swarm_handoffs: 1 << 24,
+        feature_captain_self_healing_kb: 1 << 25,
+        feature_captain_outcome_metering: 1 << 26
       )
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_whatsapp_manual_transfer]).to eq(1)
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_data_import]).to eq(2)

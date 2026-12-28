@@ -1,146 +1,103 @@
-<img src="./.github/screenshots/header.png#gh-light-mode-only" width="100%" alt="Header light mode"/>
-<img src="./.github/screenshots/header-dark.png#gh-dark-mode-only" width="100%" alt="Header dark mode"/>
+# ChartWebPrem
 
-___
+ChartWebPrem is a standalone fork of Chatwoot maintained at
+[archivv-nptel/chartwebprem](https://github.com/archivv-nptel/chartwebprem).
+It provides a self-hosted customer support dashboard, live chat widgets,
+inboxes, webhooks, channel integrations, help centers, and APIs.
 
-# Chatwoot
+<img src="./.github/screenshots/dashboard.png#gh-light-mode-only" width="100%" alt="Support dashboard in light mode"/>
+<img src="./.github/screenshots/dashboard-dark.png#gh-dark-mode-only" width="100%" alt="Support dashboard in dark mode"/>
 
-The modern customer support platform, an open-source alternative to Intercom, Zendesk, Salesforce Service Cloud etc.
+## Standalone defaults
 
-<p>
-  <img src="https://img.shields.io/circleci/build/github/chatwoot/chatwoot" alt="CircleCI Badge">
-    <a href="https://hub.docker.com/r/chatwoot/chatwoot/"><img src="https://img.shields.io/docker/pulls/chatwoot/chatwoot" alt="Docker Pull Badge"></a>
-  <a href="https://hub.docker.com/r/chatwoot/chatwoot/"><img src="https://img.shields.io/docker/cloud/build/chatwoot/chatwoot" alt="Docker Build Badge"></a>
-  <img src="https://img.shields.io/github/commit-activity/m/chatwoot/chatwoot" alt="Commits-per-month">
-  <a title="Crowdin" target="_self" href="https://chatwoot.crowdin.com/chatwoot"><img src="https://badges.crowdin.net/e/37ced7eba411064bd792feb3b7a28b16/localized.svg"></a>
-  <a href="https://discord.gg/cJXdrwS"><img src="https://img.shields.io/discord/647412545203994635" alt="Discord"></a>
-  <a href="https://status.chatwoot.com"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchatwoot%2Fstatus%2Fmaster%2Fapi%2Fchatwoot%2Fuptime.json" alt="uptime"></a>
-  <a href="https://status.chatwoot.com"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchatwoot%2Fstatus%2Fmaster%2Fapi%2Fchatwoot%2Fresponse-time.json" alt="response time"></a>
-  <a href="https://artifacthub.io/packages/helm/chatwoot/chatwoot"><img src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/artifact-hub" alt="Artifact HUB"></a>
-</p>
+- Installation and widget branding default to **ChartWebPrem**.
+- `DISABLE_TELEMETRY=true` disables upstream Hub sync, telemetry, registration,
+  and the Hub push relay. This is also the application default when unset.
+- Signup testimonials, upstream status links, and the Hub changelog feed are disabled.
+- Production Compose builds this checkout using `docker/Dockerfile` and tags the
+  result `ghcr.io/archivv-nptel/chartwebprem:latest`. It does not pull a prebuilt
+  Chatwoot application image.
+- RubyGems and npm packages remain registry dependencies. See
+  [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md) for the seven retained `@chatwoot/*`
+  packages, optional external services, and licensing details.
 
+Rails module names, database identifiers, and npm import namespaces retain their
+existing names for compatibility. Deploying new YAML defaults alone does not
+rewrite saved settings; review the four branding values in
+**Super Admin → Installation Configs** for an existing database. Community-plan
+branding reconciliation also uses the ChartWebPrem defaults.
 
-<p>
-  <a href="https://heroku.com/deploy?template=https://github.com/archivv-nptel/chartwebprem/tree/develop" alt="Deploy to Heroku">
-     <img width="150" alt="Deploy" src="https://www.herokucdn.com/deploy/button.svg"/>
-  </a>
-  <a href="https://marketplace.digitalocean.com/apps/chatwoot?refcode=f2238426a2a8" alt="Deploy to DigitalOcean">
-     <img width="200" alt="Deploy to DO" src="https://www.deploytodo.com/do-btn-blue.svg"/>
-  </a>
-</p>
-
-<img src="./.github/screenshots/dashboard.png#gh-light-mode-only" width="100%" alt="Chat dashboard dark mode"/>
-<img src="./.github/screenshots/dashboard-dark.png#gh-dark-mode-only" width="100%" alt="Chat dashboard"/>
-
----
-
-Chatwoot is the modern, open-source, and self-hosted customer support platform designed to help businesses deliver exceptional customer support experience. Built for scale and flexibility, Chatwoot gives you full control over your customer data while providing powerful tools to manage conversations across channels.
-
-### ✨ Captain – AI Agent for Support
-
-Supercharge your support with Captain, Chatwoot’s AI agent. Captain helps automate responses, handle common queries, and reduce agent workload—ensuring customers get instant, accurate answers. With Captain, your team can focus on complex conversations while routine questions are resolved automatically. Read more about Captain [here](https://chwt.app/captain-docs).
-
-### 💬 Omnichannel Support Desk
-
-Chatwoot centralizes all customer conversations into one powerful inbox, no matter where your customers reach out from. It supports live chat on your website, email, Facebook, Instagram, Twitter, WhatsApp, Telegram, Line, SMS etc.
-
-### 📚 Help center portal
-
-Publish help articles, FAQs, and guides through the built-in Help Center Portal. Enable customers to find answers on their own, reduce repetitive queries, and keep your support team focused on more complex issues.
-
-### 🗂️ Other features
-
-#### Collaboration & Productivity
-
-- Private Notes and @mentions for internal team discussions.
-- Labels to organize and categorize conversations.
-- Keyboard Shortcuts and a Command Bar for quick navigation.
-- Canned Responses to reply faster to frequently asked questions.
-- Auto-Assignment to route conversations based on agent availability.
-- Multi-lingual Support to serve customers in multiple languages.
-- Custom Views and Filters for better inbox organization.
-- Business Hours and Auto-Responders to manage response expectations.
-- Teams and Automation tools for scaling support workflows.
-- Agent Capacity Management to balance workload across the team.
-
-#### Customer Data & Segmentation
-- Contact Management with profiles and interaction history.
-- Contact Segments and Notes for targeted communication.
-- Campaigns to proactively engage customers.
-- Custom Attributes for storing additional customer data.
-- Pre-Chat Forms to collect user information before starting conversations.
-
-#### Integrations
-- Slack Integration to manage conversations directly from Slack.
-- Dialogflow Integration for chatbot automation.
-- Dashboard Apps to embed internal tools within Chatwoot.
-- Shopify Integration to view and manage customer orders right within Chatwoot.
-- Use Google Translate to translate messages from your customers in realtime.
-- Create and manage Linear tickets within Chatwoot.
-
-#### Reports & Insights
-- Live View of ongoing conversations for real-time monitoring.
-- Conversation, Agent, Inbox, Label, and Team Reports for operational visibility.
-- CSAT Reports to measure customer satisfaction.
-- Downloadable Reports for offline analysis and reporting.
-
-
-## Documentation
-
-Detailed documentation is available at [chatwoot.com/help-center](https://www.chatwoot.com/help-center).
-
-## Translation process
-
-The translation process for Chatwoot web and mobile app is managed at [https://translate.chatwoot.com](https://translate.chatwoot.com) using Crowdin. Please read the [translation guide](https://www.chatwoot.com/docs/contributing/translating-chatwoot-to-your-language) for contributing to Chatwoot.
-
-## Branching model
-
-We use the [git-flow](https://nvie.com/posts/a-successful-git-branching-model/) branching model. The base branch is `develop`.
-If you are looking for a stable version, please use the `master` or tags labelled as `v1.x.x`.
-
-## Deployment
-
-### Heroku one-click deploy
-
-Deploying Chatwoot to Heroku is a breeze. It's as simple as clicking this button:
-
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=https://github.com/archivv-nptel/chartwebprem/tree/develop)
-
-Follow this [link](https://www.chatwoot.com/docs/environment-variables) to understand setting the correct environment variables for the app to work with all the features. There might be breakages if you do not set the relevant environment variables.
-
-
-### DigitalOcean 1-Click Kubernetes deployment
-
-Chatwoot now supports 1-Click deployment to DigitalOcean as a kubernetes app.
-
-<a href="https://marketplace.digitalocean.com/apps/chatwoot?refcode=f2238426a2a8" alt="Deploy to DigitalOcean">
-  <img width="200" alt="Deploy to DO" src="https://www.deploytodo.com/do-btn-blue.svg"/>
-</a>
-
-### Other deployment options
-
-For other supported options, checkout our [deployment page](https://chatwoot.com/deploy).
-
-## Security
-
-Looking to report a vulnerability? Please refer our [SECURITY.md](./SECURITY.md) file.
-
-## Community
-
-If you need help or just want to hang out, come, say hi on our [Discord](https://discord.gg/cJXdrwS) server.
-
-## Contributors
-
-Thanks goes to all these [wonderful people](https://www.chatwoot.com/docs/contributors):
-
-<a href="https://github.com/chatwoot/chatwoot/graphs/contributors"><img src="https://opencollective.com/chatwoot/contributors.svg?width=890&button=false" /></a>
-
-
-*Chatwoot* &copy; 2017-2026, Chatwoot Inc - Released under the MIT License.
-
-## Standalone source checkout
+## Development
 
 ```sh
-git clone https://github.com/archivv-nptel/chartwebprem.git
+git clone --branch main https://github.com/archivv-nptel/chartwebprem.git
 cd chartwebprem
+cp .env.example .env
 ```
+
+Use the Ruby and Node versions in `.ruby-version` and `.nvmrc`, and the pnpm
+version in `package.json`. The application needs PostgreSQL 16 with pgvector,
+Redis, and libvips. Set database/Redis connection details and a generated
+`SECRET_KEY_BASE` in `.env` before starting.
+
+```sh
+eval "$(rbenv init -)"
+bundle install
+pnpm install --frozen-lockfile
+bundle exec rails db:chatwoot_prepare
+pnpm dev
+```
+
+`pnpm dev` uses Overmind and `Procfile.dev` to start Rails, Sidekiq, and Vite.
+See [AGENTS.md](AGENTS.md) for the repository's development conventions and
+[CONTRIBUTING.md](CONTRIBUTING.md) for contributing and verification commands.
+
+## Production with Docker Compose
+
+Copy `.env.example` to `.env`, set the public `FRONTEND_URL`, generate a secure
+`SECRET_KEY_BASE`, and configure PostgreSQL and Redis credentials. Set the
+PostgreSQL service password in `docker-compose.production.yaml` to match the
+application's `POSTGRES_PASSWORD`. Configure a TLS reverse proxy for the Rails
+port, which binds to `127.0.0.1:3000` by default.
+
+```sh
+docker compose -f docker-compose.production.yaml build rails sidekiq
+docker compose -f docker-compose.production.yaml run --rm rails bundle exec rails db:chatwoot_prepare
+docker compose -f docker-compose.production.yaml up -d rails sidekiq
+```
+
+Use a current Docker Compose plugin supporting `pull_policy: build`. Standard
+Ruby/Node base images, PostgreSQL/pgvector, Redis, and registry packages still
+require network access during installation or image creation.
+
+Channel integrations such as WhatsApp, Facebook, Instagram, Telegram, Twilio,
+Slack, and SMTP need their own configuration and credentials. Browser Web Push
+and direct Firebase delivery remain available without Chatwoot Hub. The upstream
+Hub push relay requires an explicit `DISABLE_TELEMETRY=false` opt-in as well as
+`ENABLE_PUSH_RELAY_SERVER=true`.
+
+## Repository and deployment tools
+
+`main` is the primary branch. The installer and its update checks use this
+repository, retain existing `chatwoot` system users/service names for compatibility,
+and do not report installer events to Chatwoot Hub. The Ubuntu 18.04 installer is
+legacy and is not a supported setup path for the current Ruby/Node versions.
+
+Image publishing workflows target this repository's GitHub Container Registry
+namespace using `GITHUB_TOKEN`; CE tags use `-ce`. CI workflows validate pushes to
+`main` and `develop`. Optional hosted preview and integration workflows require
+the fork's own services and secrets.
+
+## Security and contributions
+
+Report issues in this repository and follow [SECURITY.md](SECURITY.md) for
+security reporting. Contributions and translations should be submitted to this
+fork. Upstream Chatwoot documentation can still be useful for shared features,
+but does not define this fork's branding, deployment, or defaults.
+
+## Licensing and attribution
+
+Chatwoot © 2017–2026 Chatwoot Inc. Original copyright and license notices are
+preserved. See [LICENSE](LICENSE) for the MIT-licensed core and
+[enterprise/LICENSE](enterprise/LICENSE) for the separate Enterprise terms.
+Rebranding does not change those licenses or third-party package licenses.

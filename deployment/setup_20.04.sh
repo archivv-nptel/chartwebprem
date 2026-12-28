@@ -21,7 +21,6 @@ LONGOPTS=console,debug,help,install,Install:,logs:,restart,ssl,upgrade,Upgrade:,
 OPTIONS=cdhiI:l:rsuU:wvWK
 CWCTL_VERSION="3.5.2"
 pg_pass=$(head /dev/urandom | tr -dc A-Za-z0-9 | head -c 15 ; echo '')
-CHATWOOT_HUB_URL="https://hub.2.chatwoot.com/events"
 
 # if user does not specify an option
 if [ "$#" -eq 0 ]; then
@@ -42,7 +41,7 @@ fi
 # read getopt’s output this way to handle the quoting right:
 eval set -- "$PARSED"
 
-c=n d=n h=n i=n I=n l=n r=n s=n u=n U=n w=n v=n W=n K=n C=n BRANCH=master SERVICE=web DEPLOYMENT_TYPE=full CONVERT_TO=""
+c=n d=n h=n i=n I=n l=n r=n s=n u=n U=n w=n v=n W=n K=n C=n BRANCH=main SERVICE=web DEPLOYMENT_TYPE=full CONVERT_TO=""
 # Iterate options in order and nicely split until we see --
 while true; do
     case "$1" in
@@ -60,7 +59,7 @@ while true; do
             ;;
         -i|--install)
             i=y
-            BRANCH="master"
+            BRANCH="main"
             break
             ;;
        -I|--Install)
@@ -83,7 +82,7 @@ while true; do
             ;;
         -u|--upgrade)
             u=y
-            BRANCH="master"
+            BRANCH="main"
             break
             ;;
         -U|--Upgrade)
@@ -469,7 +468,7 @@ function setup_chatwoot() {
   rvm --version
   rvm autolibs disable
 
-  git clone https://github.com/chatwoot/chatwoot.git
+  git clone https://github.com/archivv-nptel/chartwebprem.git chatwoot
   cd chatwoot
   git checkout "$BRANCH"
 
@@ -631,7 +630,7 @@ function setup_ssl() {
     echo "debug: letsencrypt email: $le_email"
   fi
   curl https://ssl-config.mozilla.org/ffdhe4096.txt >> /etc/ssl/dhparam
-  wget https://raw.githubusercontent.com/chatwoot/chatwoot/develop/deployment/nginx_chatwoot.conf
+  wget https://raw.githubusercontent.com/archivv-nptel/chartwebprem/main/deployment/nginx_chatwoot.conf
   cp nginx_chatwoot.conf /etc/nginx/sites-available/nginx_chatwoot.conf
   certbot certonly --non-interactive --agree-tos --nginx -m "$le_email" -d "$domain_name"
   sed -i "s/chatwoot.domain.com/$domain_name/g" /etc/nginx/sites-available/nginx_chatwoot.conf
@@ -846,13 +845,13 @@ function help() {
 Usage: cwctl [OPTION]...
 Install and manage your Chatwoot installation.
 
-Example: cwctl -i master
+Example: cwctl -i main
 Example: cwctl -i --web-only     (for web server ASG)
 Example: cwctl -i --worker-only  (for worker ASG)
 Example: cwctl --convert web     (convert existing to web-only)
 Example: cwctl --convert worker  (convert existing to worker-only)
 Example: cwctl --convert full    (convert back to full deployment)
-Example: cwctl --upgrade         (upgrade to latest master)
+Example: cwctl --upgrade         (upgrade to latest main)
 Example: cwctl -U develop        (upgrade to develop branch)
 Example: cwctl -l web
 Example: cwctl --logs worker
@@ -882,7 +881,7 @@ Miscellaneous:
 Exit status:
 Returns 0 if successful; non-zero otherwise.
 
-Report bugs at https://github.com/chatwoot/chatwoot/issues
+Report bugs at https://github.com/archivv-nptel/chartwebprem/issues
 Get help, https://chatwoot.com/community?utm_source=cwctl
 
 EOF
@@ -1073,8 +1072,8 @@ function upgrade() {
   get_cw_version
   echo "Upgrading Chatwoot to v$CW_VERSION (branch: $BRANCH)"
 
-  # Warning for non-master branch upgrades
-  if [ "$BRANCH" != "master" ]; then
+  # Warning for non-main branch upgrades
+  if [ "$BRANCH" != "main" ]; then
     cat << EOF
 
 ⚠️  WARNING: Branch-specific upgrades are EXPERIMENTAL
@@ -1243,55 +1242,6 @@ function webserver() {
 
 
 ##############################################################################
-# Report cwctl events to hub
-# Globals:
-#   CHATWOOT_HUB_URL
-# Arguments:
-# event_name: Name of the event to report
-# event_data: Data to report
-# installation_identifier: Installation identifier
-# Outputs:
-#   None
-##############################################################################
-function report_event() {
-  local event_name="$1"
-  local event_data="$2"
-
-  CHATWOOT_HUB_URL="https://hub.2.chatwoot.com/events"
-
-  # get installation identifier
-  local installation_identifier=$(get_installation_identifier)
-
-  # Prepare the data for the request
-  local data="{\"installation_identifier\":\"$installation_identifier\",\"event_name\":\"$event_name\",\"event_data\":{\"action\":\"$event_data\"}}"
-
-  # Make the curl request to report the event
-  curl -X POST -H "Content-Type: application/json" -d "$data" "$CHATWOOT_HUB_URL" -s -o /dev/null
-}
-
-
-##############################################################################
-# Get installation identifier
-# Globals:
-#   None
-# Arguments:
-#   None
-# Outputs:
-#   installation_identifier
-##############################################################################
-function get_installation_identifier() {
-
-  local installation_identifier
-
-  installation_identifier=$(sudo -i -u chatwoot << "EOF"
-  cd chatwoot
-  RAILS_ENV=production bundle exec rake instance_id:get_installation_identifier
-EOF
-)
-  echo "$installation_identifier"
-}
-
-##############################################################################
 # Print cwctl version (-v/--version)
 # Globals:
 #   None
@@ -1317,7 +1267,7 @@ function version() {
 function cwctl_upgrade_check() {
     echo "Checking for cwctl updates..."
 
-    local remote_version_url="https://raw.githubusercontent.com/chatwoot/chatwoot/master/VERSION_CWCTL"
+    local remote_version_url="https://raw.githubusercontent.com/archivv-nptel/chartwebprem/main/VERSION_CWCTL"
     local remote_version=$(curl -s "$remote_version_url")
 
     #Check if pip is not installed, and install it if not
@@ -1378,7 +1328,7 @@ function install_packaging() {
 #   None
 ##############################################################################
 function upgrade_cwctl() {
-    wget https://get.chatwoot.app/linux/install.sh -O /usr/local/bin/cwctl > /dev/null 2>&1 && chmod +x /usr/local/bin/cwctl
+    wget https://raw.githubusercontent.com/archivv-nptel/chartwebprem/main/deployment/setup_20.04.sh -O /usr/local/bin/cwctl > /dev/null 2>&1 && chmod +x /usr/local/bin/cwctl
 }
 
 ##############################################################################
@@ -1394,52 +1344,42 @@ function main() {
   setup_logging
 
   if [ "$c" == "y" ]; then
-    report_event "cwctl" "console" > /dev/null 2>&1
     get_console
   fi
 
   if [ "$h" == "y" ]; then
-    report_event "cwctl" "help"  > /dev/null 2>&1
     help
   fi
 
   if [ "$i" == "y" ] || [ "$I" == "y" ]; then
     install
-    report_event "cwctl" "install"  > /dev/null 2>&1
   fi
 
   if [ "$l" == "y" ]; then
-    report_event "cwctl" "logs"  > /dev/null 2>&1
     get_logs
   fi
 
   if [ "$r" == "y" ]; then
-    report_event "cwctl" "restart"  > /dev/null 2>&1
     restart
   fi
 
   if [ "$s" == "y" ]; then
-    report_event "cwctl" "ssl"  > /dev/null 2>&1
     ssl
   fi
 
   if [ "$u" == "y" ] || [ "$U" == "y" ]; then
-    report_event "cwctl" "upgrade"  > /dev/null 2>&1
     upgrade
   fi
 
   if [ "$w" == "y" ]; then
-    report_event "cwctl" "webserver"  > /dev/null 2>&1
     webserver
   fi
 
   if [ "$v" == "y" ]; then
-    report_event "cwctl" "version"  > /dev/null 2>&1
     version
   fi
 
   if [ "$C" == "y" ]; then
-    report_event "cwctl" "convert"  > /dev/null 2>&1
     convert_deployment
   fi
 

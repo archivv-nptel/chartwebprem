@@ -931,6 +931,7 @@ export default {
             <span>
               {{ $t('INBOX_MGMT.ADD.INSTAGRAM.SETTINGS_RESTRICTED_WARNING') }}
               <a
+                v-if="metaRestrictionStatusUrl"
                 :href="metaRestrictionStatusUrl"
                 class="link underline"
                 rel="noopener noreferrer nofollow"

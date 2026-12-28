@@ -1,0 +1,7 @@
+# ChartWebPrem Code Owners
+* @archivv-nptel
+/.github/ @archivv-nptel
+/scripts/ci/ @archivv-nptel
+/lib/chartwebprem/ @archivv-nptel
+/ci/ @archivv-nptel
+/docs/engineering/ @archivv-nptel

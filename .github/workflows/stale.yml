@@ -12,7 +12,7 @@ on:
 jobs:
   stale:
 
-    if: github.repository == 'chatwoot/chatwoot'
+    if: github.repository == 'archivv-nptel/chartwebprem'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write

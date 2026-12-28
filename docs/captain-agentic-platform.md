@@ -18,3 +18,13 @@ Configure the existing Active Record encryption keys before saving MCP or model 
 To send verified outcomes to Stripe, set `CAPTAIN_STRIPE_METER_EVENT_NAME` to the event name on an existing Stripe usage meter. The meter must accept `stripe_customer_id` and `value` fields. The job also requires the installation's `STRIPE_SECRET_KEY` and the account's saved Stripe customer ID. Specify prices in Stripe. The dashboard's estimated fees are calculated from the local outcome ledger.
 
 To compile the deployment assets, run `bundle exec rails assets:precompile` with the production environment and the project's pinned Node and pnpm versions. Run `bundle exec rails zeitwerk:check` to check backend loading.
+
+## Deployment and rollback
+
+Before migrating, take a backup and stop workers and flag writers. This branch reserves feature_flags_ext_1 bit 18 for the conversation reply lease and bits 19 through 26 for the eight Captain flags. The reply lease requires the separate reply-lock feature. Leave its flag disabled until that code is present.
+
+No variable is needed for a clean installation. If bits 18–26 are in use, determine the exact prior release from deployment records. For an installation running only the original Captain layout, set `CHARTWEBPREM_PREVIOUS_FLAG_LAYOUT=captain_v1` for the migration. For a reply-lock-only installation use `reply_lock`. Never select a layout from the mask alone. Mixed histories require explicit per-account reconciliation before migration. Do not run web or worker processes against partially migrated data.
+
+For rollback use the same verified release provenance. Remove entitlements introduced after migration before reversing the layout. The migration rejects overlapping destination bits and preserves unrelated bits. Verify independent flags on a restored copy before restarting. Never run a second forward conversion on already converted data.
+
+Only a current administrator can edit a proposal or review a critical action. A money or currency change requires a new proposal. Execution records a unique receipt before dispatch. If the provider outcome is uncertain, retain the receipt and reconcile it with provider records before allowing any new attempt. Do not treat approval as proof of delivery.

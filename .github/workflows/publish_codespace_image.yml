@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   publish-code-space-image:
-    if: github.repository == 'chatwoot/chatwoot'
+    if: github.repository == 'archivv-nptel/chartwebprem'
     runs-on: ubuntu-latest
 
     steps:

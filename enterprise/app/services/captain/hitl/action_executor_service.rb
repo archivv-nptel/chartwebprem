@@ -5,7 +5,8 @@ class Captain::Hitl::ActionExecutorService
 
   def self.reviewer_allowed?(approval, reviewer)
     membership = approval.account.account_users.find_by(user: reviewer)
-    return false unless membership
+    return false unless membership && approval.account.active?
+    return false if approval.risk_level == 'critical' && !membership.administrator?
 
     ConversationPolicy.new({ user: reviewer, account: approval.account, account_user: membership }, approval.conversation).show?
   end
@@ -13,10 +14,12 @@ class Captain::Hitl::ActionExecutorService
   def approve_and_execute!(approval:, reviewer:, modified_arguments: nil)
     approval.with_lock do
       validate_review!(approval, reviewer)
-      approval.update!(status: 'approved', reviewer: reviewer, reviewed_at: Time.current, modified_arguments: modified_arguments)
+      validate_arguments!(approval, reviewer, modified_arguments)
+      approval.update!(status: 'approved', reviewer: reviewer, reviewed_at: Time.current, modified_arguments: modified_arguments,
+                       execution_result: { receipt_id: SecureRandom.uuid, outcome_unknown: true })
     end
 
-    result = execute_tool(approval)
+    result = execute_tool(approval.reload).merge(receipt_id: approval.execution_result.fetch('receipt_id'))
     approval.update!(status: result.fetch(:success) ? 'executed' : 'failed', execution_result: result, executed_at: Time.current)
     after_review(approval)
     approval
@@ -33,6 +36,27 @@ class Captain::Hitl::ActionExecutorService
 
   private
 
+  def validate_arguments!(approval, reviewer, modified)
+    return if modified.nil?
+
+    raise Pundit::NotAuthorizedError unless approval.account.account_users.administrator.exists?(user_id: reviewer.id)
+    raise Unavailable, 'Review arguments must be an object' unless modified.is_a?(Hash)
+
+    original = approval.proposed_arguments.slice('amount', 'currency', 'amount_cents')
+    return if modified.deep_stringify_keys.slice('amount', 'currency', 'amount_cents') == original
+
+    raise Unavailable, 'Changes to money or currency require a new proposal'
+  end
+
+  def reauthorize!(approval)
+    raise Unavailable, 'The reviewer no longer has access' unless self.class.reviewer_allowed?(approval, approval.reviewer)
+    raise Unavailable, 'The approval has expired' unless approval.expires_at.future? && approval.status == 'approved'
+
+    validate_arguments!(approval, approval.reviewer, approval.modified_arguments)
+  rescue Pundit::NotAuthorizedError
+    raise Unavailable, 'Editing requires a current administrator'
+  end
+
   def validate_review!(approval, reviewer)
     raise Pundit::NotAuthorizedError unless self.class.reviewer_allowed?(approval, reviewer)
     raise Unavailable, 'This request is no longer pending or has expired' unless approval.reviewable?
@@ -40,6 +64,7 @@ class Captain::Hitl::ActionExecutorService
   end
 
   def execute_tool(approval)
+    reauthorize!(approval)
     tool = approval.mcp_tool || approval.custom_tool
     validate_tool!(approval, tool)
     tool.is_a?(Captain::McpTool) ? execute_mcp(approval, tool) : execute_custom(approval, tool)
@@ -67,8 +92,16 @@ class Captain::Hitl::ActionExecutorService
 
     Captain::Mcp::ClientService.new(server, conversation: approval.conversation).call_tool(
       tool.name, approval.effective_arguments, expected_digest: tool.approved_digest,
-                                               before_call: -> { 'The customer sent a newer message' if approval.newer_message_arrived? }
+                                               before_call: -> { preflight_error(approval) }
     )
+  end
+
+  def preflight_error(approval)
+    reauthorize!(approval.reload)
+    validate_tool!(approval, approval.mcp_tool)
+    nil
+  rescue Unavailable => e
+    e.message
   end
 
   def execute_custom(approval, tool)

@@ -1,14 +1,10 @@
-## github action to check deployment success
-## curl the deployment url and check for 200 status
-## deployment url will be of the form chatwoot-pr-<pr_number>.herokuapp.com
 name: Deploy Check
 
 on:
   pull_request:
 
-# If two pushes happen within a short time in the same PR, cancel the run of the oldest push
 concurrency:
-  group: pr-${{ github.workflow }}-${{ github.head_ref }}
+  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -17,37 +13,57 @@ permissions:
 jobs:
   deployment_check:
     name: Check Deployment
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAILS_ENV: production
+      FRONTEND_URL: http://127.0.0.1:3651
+      POSTGRES_DATABASE: cwp_review
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_USERNAME: postgres
+      REDIS_URL: redis://127.0.0.1:6379/1
     steps:
-      - name: Install jq
-        run: sudo apt-get install -y jq
-      - name: Print Deployment URL
-        run: echo "https://chatwoot-pr-${{ github.event.pull_request.number }}.herokuapp.com"
-      - name: Check Deployment Status
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          bundler-cache: true
+      - name: Verify health contract
+        run: node --test scripts/ci/check-review-app.test.mjs
+      - name: Deploy the merge revision to the isolated runner
+        shell: bash
         run: |
-          max_attempts=10
-          attempt=1
-          status_code=0
-          echo "Waiting for review app to be deployed/redeployed, trying in  10 minutes..."
-          sleep 600
-          while [ $attempt -le $max_attempts ]; do
-            response=$(curl -s -o /dev/null -w "%{http_code}" https://chatwoot-pr-${{ github.event.pull_request.number }}.herokuapp.com/api)
-            status_code=$(echo $response | head -n   1)
-            if [ $status_code -eq   200 ]; then
-              body=$(curl -s https://chatwoot-pr-${{ github.event.pull_request.number }}.herokuapp.com/api)
-              if echo "$body" | jq -e '.version and .timestamp and .queue_services == "ok" and .data_services == "ok"' > /dev/null; then
-                echo "Deployment successful"
-                exit 0
-              else
-                echo "Deployment status unknown, retrying in   3 minutes..."
-                sleep 180
-              fi
-            else
-              echo "Waiting for review app to be ready, retrying in  3 minutes..."
-              sleep 180
-              attempt=$((attempt +  1))
-            fi
-          done
-          echo "Deployment failed after $max_attempts attempts"
-          exit  1
+          set -euo pipefail
+          export SECRET_KEY_BASE="$(openssl rand -hex 64)"
+          export CHARTWEBPREM_SIGNING_SECRET="$(openssl rand -hex 48)"
+          bundle exec rails db:create db:schema:load
+          bundle exec rails server -b 127.0.0.1 -p 3651 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          bash scripts/ci/check-review-app.sh "$FRONTEND_URL/api" 30 2
+          kill -0 "$server"
+      - name: Check hosted review app when provisioned
+        shell: bash
+        env:
+          REVIEW_APP_DOMAIN: ${{ vars.CHARTWEBPREM_REVIEW_APP_DOMAIN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$REVIEW_APP_DOMAIN" ]]; then
+            echo "::notice::No hosted review domain configured. Only the runner deployment was verified."
+            exit 0
           fi
+          [[ "$REVIEW_APP_DOMAIN" =~ ^[a-zA-Z0-9.-]+$ ]]
+          bash scripts/ci/check-review-app.sh "https://chartwebprem-pr-$PR_NUMBER.$REVIEW_APP_DOMAIN/api" 10 180

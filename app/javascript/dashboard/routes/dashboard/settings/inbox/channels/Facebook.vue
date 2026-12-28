@@ -205,6 +205,7 @@ export default {
             <span>
               {{ $t('INBOX_MGMT.ADD.FB.RESTRICTED_WARNING') }}
               <a
+                v-if="META_RESTRICTION_STATUS_URL"
                 :href="META_RESTRICTION_STATUS_URL"
                 class="link underline"
                 rel="noopener noreferrer nofollow"

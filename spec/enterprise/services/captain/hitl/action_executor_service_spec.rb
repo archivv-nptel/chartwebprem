@@ -29,12 +29,45 @@ RSpec.describe Captain::Hitl::ActionExecutorService do
 
     described_class.new.approve_and_execute!(approval: approval, reviewer: reviewer)
     expect(approval.reload.status).to eq('executed')
+    expect(approval.execution_result.fetch('receipt_id')).to be_present
     expect(conversation.messages.outgoing.where(private: false).last.content).to eq('Your request has been approved and completed.')
 
     expect do
       described_class.new.approve_and_execute!(approval: approval, reviewer: reviewer)
     end.to raise_error(described_class::Unavailable)
     expect(endpoint_request).to have_been_requested.once
+  end
+
+  it 'does not let the reviewer introduce a financial amount through edited arguments' do
+    approval = request_approval
+    expect do
+      described_class.new.approve_and_execute!(approval: approval, reviewer: reviewer, modified_arguments: { 'amount' => 500 })
+    end.to raise_error(described_class::Unavailable)
+    expect(approval.reload.status).to eq('pending')
+    expect(endpoint_request).not_to have_been_requested
+  end
+
+  it 'requires administrator access to edit the proposed action even with inbox access' do
+    approval = request_approval
+    operator = create(:user, account: account, role: :agent)
+    create(:inbox_member, user: operator, inbox: conversation.inbox)
+    expect do
+      described_class.new.approve_and_execute!(approval: approval, reviewer: operator, modified_arguments: {})
+    end.to raise_error(Pundit::NotAuthorizedError)
+    expect(approval.reload.status).to eq('pending')
+    expect(endpoint_request).not_to have_been_requested
+  end
+
+  it 'records an uncertain provider result before dispatch and preserves its identity' do
+    approval = request_approval
+    before_send = nil
+    stub_request(:post, custom_tool.endpoint_url).to_return do
+      before_send = Captain::ActionApproval.find(approval.id).execution_result
+      { status: 200, body: '{"written":true}' }
+    end
+    described_class.new.approve_and_execute!(approval: approval, reviewer: reviewer)
+    expect(before_send).to include('outcome_unknown' => true)
+    expect(approval.reload.execution_result.fetch('receipt_id')).to eq(before_send.fetch('receipt_id'))
   end
 
   it 'rejects cross-account reviewers and preserves the existing pending request' do
