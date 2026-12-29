@@ -5,6 +5,7 @@ class Chartwebprem::UsageLedger < ApplicationRecord
 
   validates :tenant_id, :feature_id, :actor_id, :operation, presence: true
   validates :units, numericality: { only_integer: true, greater_than: 0 }
+  after_create { Chartwebprem::TelemetryCapture.usage(self) }
 
   def readonly?
     persisted?
