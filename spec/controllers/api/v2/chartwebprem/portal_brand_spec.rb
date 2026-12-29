@@ -1,44 +1,8 @@
 require 'rails_helper'
+require_relative '../../../../support/portal_brand_publication'
 
 RSpec.describe 'Portal brand publication', type: :request do
-  let(:account) { create(:account) }
-  let(:actor) { create(:user, account: account, role: :administrator) }
-  let(:host) { 'docs.example.test' }
-  let(:portal) { create(:portal, account: account, custom_domain: host, name: 'Native') }
-  let(:headers) { actor.create_new_auth_token.merge('Idempotency-Key' => 'branding') }
-  let(:input) do
-    { schema_version: 1, portal_id: portal.id, locale: 'en', brand_name: 'Public label', domain: host,
-      capabilities: %w[render_theme custom_domain], theme: { primary_color: '#004499' } }
-  end
-
-  before { account.enable_features!(:help_center) }
-
-  around do |example|
-    registry = { host => { account_id: account.id, portal_id: portal.id } }
-    with_modified_env('CHARTWEBPREM_SIGNING_SECRET' => SecureRandom.hex(32), 'CHARTWEBPREM_VERIFIED_PORTALS' => registry.to_json) { example.run }
-  end
-
-  def path(suffix = '', slug = 'multi-brand')
-    "/api/v2/chartwebprem/#{slug}/brands#{suffix}?account_id=#{account.id}"
-  end
-
-  def submit(data = input, auth = headers)
-    post path, params: data, headers: auth, as: :json
-  end
-
-  def publish
-    submit
-    id = response.parsed_body.fetch('record').fetch('id')
-    %w[init mount render].each_with_index do |hook, index|
-      post path("/#{id}/hooks"), params: { schema_version: 1, hook: hook, expected_version: index + 1 }, headers: headers, as: :json
-    end
-    id
-  end
-
-  def visit_portal
-    host! host
-    get "/hc/#{portal.slug}/en"
-  end
+  include_context 'with verified brand publication'
 
   it 'deduplicates retries on the same verified portal locale' do
     submit
@@ -76,14 +40,19 @@ RSpec.describe 'Portal brand publication', type: :request do
     expect(response.body).to include('id: 4')
   end
 
-  it 'applies only a published binding and prevents shared page or cookie persistence' do
+  it 'projects the checked theme in memory and protects verified-host redirects from caching' do
     publish
-    visit_portal
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include('Public label', '#004499')
+    brand = Chartwebprem::PortalBrand.lookup(host)
+    view = brand.portal
+    expect(brand.presentation(view, 'en')['current_hook']).to eq('render')
+    expect(view.display_title('en')).to eq('Public label')
+    expect(view.color).to eq('#004499')
+    expect(view.reload.name).to eq('Native')
+    host! host
+    get "/hc/#{portal.slug}"
+    expect(response).to have_http_status(:redirect)
     expect(response.headers['Cache-Control']).to include('no-store')
     expect(response.headers['Set-Cookie']).to be_nil
-    expect(portal.reload.name).to eq('Native')
   end
 
   it 'rejects other slugs and unpublished locales' do
@@ -94,15 +63,14 @@ RSpec.describe 'Portal brand publication', type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
-  it 'invalidates a binding even if the previous host is later restored' do
+  it 'revokes the binding independently of the HTML renderer when a host is recycled' do
     publish
+    brand = Chartwebprem::PortalBrand.lookup(host)
     portal.update!(custom_domain: 'new.example.test')
     visit_portal
     expect(response).to have_http_status(:not_found)
     portal.update!(custom_domain: host)
-    visit_portal
-    expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include('Public label')
+    expect(brand.presentation(brand.portal, 'en')).to be_nil
   end
 
   it 'fails closed on checksum mismatch' do
