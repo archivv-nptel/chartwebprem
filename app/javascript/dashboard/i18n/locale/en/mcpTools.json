@@ -1,0 +1,22 @@
+{
+  "MCP_TOOLS": {
+    "TITLE": "Tool approvals",
+    "TOKEN": "Short-lived R22 capability",
+    "TOOL": "Registered tool",
+    "ARGS": "Arguments (JSON object)",
+    "KEY": "Request key",
+    "NEW": "New request key",
+    "SUBMIT": "Submit tool call",
+    "INSPECT": "Inspect arguments",
+    "APPROVE": "Approve call",
+    "REJECT": "Reject call",
+    "RELOAD": "Refresh tool calls",
+    "BUSY": "Updating calls…",
+    "EMPTY": "No tools registered for this account.",
+    "DENIED": "Check your administrator role and R22 capability.",
+    "CONFLICT": "Call, version or key conflict. Refresh before retrying.",
+    "INVALID": "Check the tool version and JSON arguments.",
+    "FAILED": "Could not complete this call. Refresh and reuse the same key after checking its status.",
+    "HELP": "Use a separate capability for each action. A second administrator must approve writes. Resubmit the original arguments and key to execute an approved call."
+  }
+}

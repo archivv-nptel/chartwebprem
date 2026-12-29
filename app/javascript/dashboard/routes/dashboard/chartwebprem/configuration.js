@@ -6,6 +6,7 @@ export async function configurationRequest({
   method = 'GET',
   body,
   key,
+  capability,
   page = 1,
   signal,
 }) {
@@ -17,6 +18,7 @@ export async function configurationRequest({
     });
   }
   if (body) headers['Content-Type'] = 'application/json';
+  if (capability) headers['X-R22-Capability'] = capability;
   if (key) headers['Idempotency-Key'] = key;
   const query = new URLSearchParams({ account_id: accountId, page });
   const response = await fetch(`/api/v2/chartwebprem/${path}?${query}`, {
