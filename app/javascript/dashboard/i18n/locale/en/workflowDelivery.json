@@ -1,0 +1,17 @@
+{
+  "WORKFLOW_DELIVERY": {
+    "TITLE": "Assignment policy delivery",
+    "POLICY": "Assignment policy ID",
+    "QUEUE": "Queue policy snapshot",
+    "RETRY": "Retry delivery",
+    "RELOAD": "Refresh deliveries",
+    "OFF": "Workflow delivery is disabled for this account.",
+    "EMPTY": "No events recorded yet.",
+    "BUSY": "Updating deliveries…",
+    "ATTEMPTS": "Attempts {count}",
+    "DENIED": "Administrator access is required.",
+    "INVALID": "Choose an assignment policy in this account.",
+    "STALE": "Delivery changed. Refresh before retrying.",
+    "FAILED": "Delivery unavailable. Check the destination and refresh."
+  }
+}

@@ -24,6 +24,10 @@
 class AssignmentPolicy < ApplicationRecord
   DEFAULT_EXCLUDE_OLDER_THAN_HOURS = 168
 
+  after_create { Chartwebprem::Batch3::F13CloudeventsBridge.capture(self, 'created') }
+  after_update { Chartwebprem::Batch3::F13CloudeventsBridge.capture(self, 'updated') if saved_changes.except('updated_at').any? }
+  after_destroy { Chartwebprem::Batch3::F13CloudeventsBridge.capture(self, 'deleted') }
+
   belongs_to :account
   has_many :inbox_assignment_policies, dependent: :destroy
   has_many :inboxes, through: :inbox_assignment_policies
