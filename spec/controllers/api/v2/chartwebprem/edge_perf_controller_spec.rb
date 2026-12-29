@@ -16,6 +16,7 @@ RSpec.describe 'Edge performance operations', type: :request do
   end
 
   it 'warms a real published URL, bypasses credentials and denies a different tenant at the same path' do
+    host! portal.custom_domain
     get public_path
     expect(response).to have_http_status(:ok)
     expect(response.headers['X-Article-Cache']).to eq('miss')
@@ -30,6 +31,7 @@ RSpec.describe 'Edge performance operations', type: :request do
   end
 
   it 'bypasses credentials, previews and stream headers' do
+    host! portal.custom_domain
     get public_path, headers: { 'Authorization' => 'Bearer test' }
     expect(response.headers['X-Article-Cache']).to eq('bypass')
     get "#{public_path}?preview_token=invalid"
