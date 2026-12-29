@@ -25,7 +25,7 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
     @is_internal_preview = @preview_article.present?
     set_locale_switch_urls
     @og_image_url = helpers.set_og_image_url(@portal.name, @article.title)
-    response.set_header('Cache-Control', 'private, no-store')
+    response.headers['Cache-Control'] = 'private, no-store'
     @parsed_content = render_article_content
   end
 
@@ -110,11 +110,11 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   def render_article_content
     cache = ::Chartwebprem::PublicArticleCache.new(@article)
     anonymous = !@is_internal_preview && @article.account_id == @portal.account_id && ::Chartwebprem::PublicArticleCache.anonymous?(request)
-    response.set_header('X-Article-Cache', 'bypass')
+    response.headers['X-Article-Cache'] = 'bypass'
     return cache.render unless anonymous
 
     result = cache.fetch
-    response.set_header('X-Article-Cache', result.source)
+    response.headers['X-Article-Cache'] = result.source
     result.html
   end
 end
