@@ -1,65 +1,53 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::TelemetrySloController < Api::V2::Chartwebprem::OperationsController
+  SERVICE = ::Chartwebprem::Batch3::F11TelemetrySlo
+  FEATURE = SERVICE::FEATURE_ID
+  CAPTURE = ::Chartwebprem::TelemetryCapture
+  SETTINGS = %w[service_name head_sample_rate latency_threshold_ms cost_threshold_usd target_availability traces].freeze
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  def index
+    rows = service.list_windows(tenant_id: Current.account.id)
+    stats = CAPTURE.new(Current.account.id).stats
+    render json: stats.merge(windows: rows, enabled: CAPTURE.accounts.include?(Current.account.id))
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      class TelemetrySloController < BaseController
-        def index
-          dispatch_secured do |auth|
-            { items: service.list_windows(tenant_id: auth[:tenant_id], limit: params.fetch(:limit, 50)) }
-          end
-        end
+  def show
+    render json: service.get_window(tenant_id: Current.account.id, id: record_id)
+  end
 
-        def show
-          dispatch_secured do |auth|
-            service.get_window(tenant_id: auth[:tenant_id], id: params[:id])
-          end
-        end
+  def create
+    data = fields(SETTINGS, %w[service_name])
+    row = service.create_window(**principal, **data.symbolize_keys, idempotency_key: key)
+    render_created(row.fetch(:record))
+  rescue ArgumentError
+    raise ValidationError
+  end
 
-        def create
-          dispatch_secured(required_roles: %w[administrator agent]) do |auth|
-            service.create_window(
-              tenant_id: auth[:tenant_id],
-              actor_id: auth[:actor_id],
-              service_name: params[:service_name],
-              head_sample_rate: params.fetch(:head_sample_rate, 0.1),
-              latency_threshold_ms: params.fetch(:latency_threshold_ms, 500.0),
-              cost_threshold_usd: params.fetch(:cost_threshold_usd, 0.05),
-              target_availability: params.fetch(:target_availability, 0.999),
-              traces: params[:traces] || [],
-              idempotency_key: request.headers['Idempotency-Key']
-            )
-          end
-        end
+  def update
+    expected = version
+    data = fields(%w[head_sample_rate traces], %w[head_sample_rate])
+    row = service.update_window(**principal, **data.symbolize_keys, id: record_id, expected_version: expected)
+    render json: row.fetch(:record)
+  rescue ArgumentError
+    raise ValidationError
+  end
 
-        def update
-          dispatch_secured(required_roles: %w[administrator agent]) do |auth|
-            service.update_window(
-              tenant_id: auth[:tenant_id],
-              actor_id: auth[:actor_id],
-              id: params[:id],
-              expected_version: params[:expected_version],
-              head_sample_rate: params.fetch(:head_sample_rate, 0.1),
-              traces: params[:traces] || []
-            )
-          end
-        end
+  def destroy
+    remove
+  end
 
-        def destroy
-          dispatch_secured(required_roles: %w[administrator]) do |auth|
-            service.delete_window(tenant_id: auth[:tenant_id], id: params[:id])
-          end
-        end
+  def retry_failed
+    raise ValidationError if @data.any?
+    raise ConflictError unless CAPTURE.accounts.include?(Current.account.id)
 
-        private
+    rows = CAPTURE.events.where(tenant_id: Current.account.id, status: 'failed').limit(100)
+    rows.each { |row| row.with_lock { row.update!(status: 'pending', attempts: 0) if row.status == 'failed' } }
+    ::Chartwebprem::TelemetryExportJob.perform_later(Current.account.id)
+    render json: { requeued: rows.size }, status: :accepted
+  end
 
-        def service
-          @service ||= ::Chartwebprem::CompositionRoot.f11_service
-        end
-      end
-    end
+  private
+
+  def service
+    @service ||= SERVICE.new(repo: repository)
   end
 end

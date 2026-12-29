@@ -1,0 +1,20 @@
+{
+  "R07_DELIVERY": {
+    "TITLE": "Telemetry delivery",
+    "ENABLED": "R07 export is enabled",
+    "DISABLED": "R07 export is disabled",
+    "SUMMARY": "Buffer {queued} of 1,000 · Overflow {overflow}",
+    "TOTALS": "Pending {pending} · Sending {sending} · Delivered {delivered} · Failed {failed} · Quarantined {corrupt}",
+    "LOAD": "Refresh delivery",
+    "PENDING": "Checking export status…",
+    "RETRY": "Retry failed deliveries",
+    "SAVED": "Requeued {count} deliveries.",
+    "REVIEW": "Inspect quarantined receipts before enabling any replay.",
+    "DENIED": "Administrator access is required.",
+    "FAILURE": "Unable to read delivery state. Refresh before retrying.",
+    "WINDOWS": "Recorded SLO windows",
+    "EMPTY": "No SLO windows recorded.",
+    "SUMMARY_WINDOW": "{name} · {count} observations · Error budget burn {burn}×",
+    "ALERT": "Threshold exceeded"
+  }
+}

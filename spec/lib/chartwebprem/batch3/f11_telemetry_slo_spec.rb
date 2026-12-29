@@ -1,13 +1,14 @@
-# frozen_string_literal: true
+require 'rails_helper'
 
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch3/f11_telemetry_slo'
-
-RSpec.describe Chartwebprem::Batch3::F11TelemetrySlo do
-  let(:tmpdir) { Dir.mktmpdir }
-  let(:db_path) { File.join(tmpdir, 'f11_test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
+RSpec.describe Chartwebprem::Batch3::F11TelemetrySlo, type: :request do
+  let(:account) { create(:account) }
+  let(:tenant_a) { account.id.to_s }
+  let(:tenant_b) { create(:account).id.to_s }
+  let(:actor_id) { create(:user, account: account, role: :administrator).id }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: User.find(actor_id), feature: 'R21-F11',
+                                                    signing_secret: SecureRandom.hex(32))
+  end
   let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
   let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
 
@@ -20,12 +21,10 @@ RSpec.describe Chartwebprem::Batch3::F11TelemetrySlo do
     ]
   end
 
-  after { FileUtils.rm_rf(tmpdir) }
-
   it 'preserves 100% of error, high-latency, and cost-anomaly traces and computes SLO burn rate' do
     res = service.create_window(
-      tenant_id: 'acct-1',
-      actor_id: 'user-1',
+      tenant_id: tenant_a,
+      actor_id: actor_id,
       service_name: 'chatwoot-api',
       head_sample_rate: 0.0,
       latency_threshold_ms: 500.0,
@@ -44,9 +43,9 @@ RSpec.describe Chartwebprem::Batch3::F11TelemetrySlo do
   end
 
   it 'drops head sampling in degraded mode while preserving tail anomalies' do
-    degraded_registry.set('acct-1', true)
+    degraded_registry.set(tenant_a, true)
     res = service.create_window(
-      tenant_id: 'acct-1', actor_id: 'user-1', service_name: 'chatwoot-api',
+      tenant_id: tenant_a, actor_id: actor_id, service_name: 'chatwoot-api',
       head_sample_rate: 1.0, traces: traces
     )
 
@@ -56,38 +55,38 @@ RSpec.describe Chartwebprem::Batch3::F11TelemetrySlo do
 
   it 'validates inputs and enforces Idempotency-Key, optimistic locking, tenant isolation, and immutable usage' do
     expect do
-      service.create_window(tenant_id: 'acct-1', actor_id: 'user-1', service_name: '', head_sample_rate: 0.5)
+      service.create_window(tenant_id: tenant_a, actor_id: actor_id, service_name: '', head_sample_rate: 0.5)
     end.to raise_error(ArgumentError, /service_name/)
 
     expect do
-      service.create_window(tenant_id: 'acct-1', actor_id: 'user-1', service_name: 'api', head_sample_rate: 1.5)
+      service.create_window(tenant_id: tenant_a, actor_id: actor_id, service_name: 'api', head_sample_rate: 1.5)
     end.to raise_error(ArgumentError, /head_sample_rate/)
 
     first = service.create_window(
-      tenant_id: 'acct-1', actor_id: 'user-1', service_name: 'api', idempotency_key: 'idem-k'
+      tenant_id: tenant_a, actor_id: actor_id, service_name: 'api', idempotency_key: 'idem-k'
     )
     replay = service.create_window(
-      tenant_id: 'acct-1', actor_id: 'user-1', service_name: 'api', idempotency_key: 'idem-k'
+      tenant_id: tenant_a, actor_id: actor_id, service_name: 'api', idempotency_key: 'idem-k'
     )
     expect(replay[:record][:id]).to eq(first[:record][:id])
 
     expect do
-      service.get_window(tenant_id: 'acct-2', id: first[:record][:id])
+      service.get_window(tenant_id: tenant_b, id: first[:record][:id])
     end.to raise_error(Chartwebprem::RuntimePrimitives::NotFoundError)
 
     updated = service.update_window(
-      tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1, head_sample_rate: 0.25
+      tenant_id: tenant_a, actor_id: actor_id, id: first[:record][:id], expected_version: 1, head_sample_rate: 0.25
     )
     expect(updated[:record][:version]).to eq(2)
 
     expect do
       service.update_window(
-        tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1, head_sample_rate: 0.5
+        tenant_id: tenant_a, actor_id: actor_id, id: first[:record][:id], expected_version: 1, head_sample_rate: 0.5
       )
     end.to raise_error(Chartwebprem::RuntimePrimitives::ConflictError)
 
-    usage_before = service.total_usage(tenant_id: 'acct-1')
-    service.delete_window(tenant_id: 'acct-1', id: first[:record][:id])
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(usage_before)
+    usage_before = service.total_usage(tenant_id: tenant_a)
+    service.delete_window(tenant_id: tenant_a, id: first[:record][:id])
+    expect(service.total_usage(tenant_id: tenant_a)).to eq(usage_before)
   end
 end
