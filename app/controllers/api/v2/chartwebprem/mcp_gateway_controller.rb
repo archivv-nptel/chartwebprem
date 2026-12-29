@@ -1,157 +1,74 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::McpGatewayController < Api::V2::Chartwebprem::OperationsController
+  SERVICE = ::Chartwebprem::Batch3::F12McpGateway
+  FEATURE = SERVICE::FEATURE_ID
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  rescue_from ::Chartwebprem::McpCapability::Denied do
+    rpc_error(-32_003, 'Capability denied', :forbidden)
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # Controller for R21-F12 Typed MCP Server & Tool-Schema Contract endpoints.
-      class McpGatewayController < BaseController
-        def index
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'read',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            items = service.list_invocations(
-              tenant_id: principal.tenant_id,
-              limit: request_params.fetch(:limit, 50)
-            )
-            { status: 200, body: { items: items } }
-          end
-          render_dispatch(result)
-        end
+  rescue_from ::Chartwebprem::ContractTransport::Unavailable, ::Chartwebprem::McpCatalog::Unavailable, CircuitOpenError do
+    rpc_error(-32_004, 'Execution unavailable. Retry with the same key.', :service_unavailable)
+  end
 
-        def show
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'read',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            record = service.get_invocation(tenant_id: principal.tenant_id, id: request_params[:id])
-            { status: 200, body: { record: record } }
-          end
-          render_dispatch(result)
-        end
+  rescue_from ::Chartwebprem::McpProvider::RpcError do |error|
+    rpc_error(error.code, 'Tool call failed', :bad_gateway)
+  end
 
-        def create
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'write',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            payload = service.create_tool_invocation(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              tool_name: request_params[:tool_name],
-              schema: request_params[:schema],
-              arguments: request_params[:arguments],
-              capability_token: request_params[:capability_token],
-              mutating: request_params.fetch(:mutating, false),
-              requires_approval: request_params.fetch(:requires_approval, false),
-              idempotency_key: idempotency_header
-            )
-            status = payload[:blocked] ? 503 : 201
-            { status: status, body: payload }
-          end
-          render_dispatch(result)
-        end
+  def index
+    render json: { tools: gateway.tools, invocations: gateway.list_invocations }
+  end
 
-        def update
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'write',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            payload = service.update_invocation(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: request_params[:id],
-              expected_version: request_params[:expected_version],
-              arguments: request_params[:arguments],
-              schema: request_params[:schema],
-              status: request_params[:status]
-            )
-            { status: 200, body: payload }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: gateway.review(record_id, token)
+  end
 
-        def destroy
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'delete',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            payload = service.delete_invocation(tenant_id: principal.tenant_id, id: request_params[:id])
-            { status: 200, body: payload }
-          end
-          render_dispatch(result)
-        end
+  def decide
+    expected = version
+    action = fields(%w[decision], %w[decision]).fetch('decision')
+    render json: gateway.decide(record_id, expected, action, token)
+  end
 
-        def approve
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'admin',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            payload = service.approve_invocation(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: request_params[:id],
-              expected_version: request_params[:expected_version],
-              decision_note: request_params[:decision_note]
-            )
-            status = payload[:blocked] ? 503 : 200
-            { status: status, body: payload }
-          end
-          render_dispatch(result)
-        end
+  def rpc
+    return rpc_error(-32_600, 'Invalid Request', :bad_request) unless valid_request?
 
-        def reject
-          result = dispatch_secured(
-            headers: request_headers,
-            required_permission: 'admin',
-            requested_tenant_id: request_params[:tenant_id]
-          ) do |principal|
-            payload = service.reject_invocation(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: request_params[:id],
-              expected_version: request_params[:expected_version],
-              decision_note: request_params[:decision_note]
-            )
-            { status: 200, body: payload }
-          end
-          render_dispatch(result)
-        end
+    @request_id = @data['id']
+    result = dispatch_rpc
+    render json: { jsonrpc: '2.0', id: @request_id, result: result } unless performed?
+  rescue ValidationError, NotFoundError
+    rpc_error(-32_602, 'Invalid params', :bad_request)
+  rescue ConflictError
+    rpc_error(-32_005, 'Version, key or execution conflict', :conflict)
+  end
 
-        private
+  private
 
-        def service
-          @service ||= ::Chartwebprem::CompositionRoot.f12_service
-        end
+  def valid_request?
+    id = @data['id']
+    return false unless id.is_a?(Integer) || (id.is_a?(String) && id.bytesize.between?(1, 128))
 
-        def request_headers
-          return request.headers if respond_to?(:request) && request.respond_to?(:headers)
+    @data.keys.sort == %w[id jsonrpc method params] && @data['jsonrpc'] == '2.0' && @data['method'].is_a?(String)
+  end
 
-          {}
-        end
+  def dispatch_rpc
+    case @data['method']
+    when 'tools/list'
+      raise ValidationError unless @data['params'] == {}
 
-        def request_params
-          return params if respond_to?(:params)
-
-          {}
-        end
-
-        def idempotency_header
-          headers = request_headers
-          return nil unless headers.respond_to?(:[])
-
-          headers['Idempotency-Key'] || headers['HTTP_IDEMPOTENCY_KEY']
-        end
-      end
+      { tools: gateway.tools }
+    when 'tools/call' then gateway.invoke(@data['params'], key, token)
+    else rpc_error(-32_601, 'Method not found', :bad_request)
     end
+  end
+
+  def rpc_error(code, message, status)
+    render json: { jsonrpc: '2.0', id: @request_id, error: { code: code, message: message } }, status: status
+  end
+
+  def token
+    request.headers['X-R22-Capability']
+  end
+
+  def gateway
+    @gateway ||= SERVICE.new(repo: repository, **principal)
   end
 end
