@@ -1,119 +1,43 @@
-# frozen_string_literal: true
+class Api::V2::Chartwebprem::HybridSearchController < Api::V2::Chartwebprem::OperationsController
+  SERVICE = ::Chartwebprem::Batch3::F14HybridSearch
+  FEATURE = SERVICE::FEATURE_ID
 
-require_relative 'base_controller'
-require_relative '../../../../../lib/chartwebprem/composition_root'
+  def index
+    render json: { checkpoints: service.list }
+  end
 
-module Api
-  module V2
-    module Chartwebprem
-      # Controller for R21-F14 Hybrid Lexical-Vector Search Adapter.
-      class HybridSearchController < Api::V2::Chartwebprem::BaseController
-        def index(headers:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:read',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            limit = (params[:limit] || params['limit'] || 50).to_i
-            checkpoints = service.list_checkpoints(tenant_id: principal.tenant_id, limit: limit)
-            { status: 200, body: { feature_id: 'R21-F14', checkpoints: checkpoints } }
-          end
-          render_dispatch(result)
-        end
+  def show
+    render json: service.find(record_id)
+  end
 
-        def show(headers:, id:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:read',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            checkpoint = service.get_checkpoint(tenant_id: principal.tenant_id, id: id)
-            { status: 200, body: { feature_id: 'R21-F14', checkpoint: checkpoint } }
-          end
-          render_dispatch(result)
-        end
+  def create
+    id = fields(%w[portal_id after_id], %w[portal_id])['portal_id']
+    raise ValidationError unless id.is_a?(Integer) && id.between?(1, (2**31) - 1)
 
-        def create(headers:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            idempotency_key = headers['Idempotency-Key'] || headers['idempotency-key']
-            envelope = service.create_checkpoint(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              corpus_name: params[:corpus_name] || params['corpus_name'],
-              documents: params[:documents] || params['documents'] || [],
-              idempotency_key: idempotency_key
-            )
-            { status: 201, body: envelope }
-          rescue ArgumentError => e
-            error_response(400, 'validation_error', e.message)
-          end
-          render_dispatch(result)
-        end
+    render_created service.create_checkpoint(id, key, @data.fetch('after_id', 0))
+  end
 
-        def update(headers:, id:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            envelope = service.update_checkpoint(
-              tenant_id: principal.tenant_id,
-              actor_id: principal.actor_id,
-              id: id,
-              expected_version: params[:expected_version] || params['expected_version'],
-              corpus_name: params[:corpus_name] || params['corpus_name'],
-              documents: params[:documents] || params['documents'] || [],
-              status: params[:status] || params['status'] || 'active'
-            )
-            { status: 200, body: envelope }
-          rescue ArgumentError => e
-            error_response(400, 'validation_error', e.message)
-          end
-          render_dispatch(result)
-        end
+  def update
+    expected = version
+    raise ValidationError unless @data.empty?
 
-        def destroy(headers:, id:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:write',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            outcome = service.delete_checkpoint(tenant_id: principal.tenant_id, id: id)
-            { status: 200, body: outcome }
-          end
-          render_dispatch(result)
-        end
+    render json: service.refresh(record_id, expected)
+  end
 
-        def query(headers:, id:, params: {})
-          result = dispatch_secured(
-            headers: headers,
-            required_permission: 'chartwebprem:read',
-            requested_tenant_id: params[:tenant_id] || params['tenant_id']
-          ) do |principal|
-            response_body = service.hybrid_search(
-              tenant_id: principal.tenant_id,
-              checkpoint_id: id,
-              query: params[:query] || params['query'],
-              query_vector: params[:query_vector] || params['query_vector'],
-              top_k: params[:top_k] || params['top_k'] || 5
-            )
-            { status: 200, body: response_body }
-          rescue ArgumentError => e
-            error_response(400, 'validation_error', e.message)
-          end
-          render_dispatch(result)
-        end
+  def search
+    expected = version
+    data = fields(%w[query query_vector top_k], %w[query])
+    validate_text(data['query'], 512)
+    render json: service.query(record_id, expected, data)
+  end
 
-        private
+  def destroy
+    remove
+  end
 
-        def service
-          @service ||= ::Chartwebprem::CompositionRoot.f14_service
-        end
-      end
-    end
+  private
+
+  def service
+    @service ||= SERVICE.new(repo: repository, **principal)
   end
 end
