@@ -40,12 +40,13 @@ class Portal < ApplicationRecord
   belongs_to :channel_web_widget, class_name: 'Channel::WebWidget', optional: true
 
   before_validation -> { normalize_empty_string_to_nil(%i[custom_domain homepage_link]) }
+  before_validation :normalize_config
+  before_update :invalidate_brand_binding
   validates :account_id, presence: true
   validates :name, presence: true
   validates :slug, presence: true, uniqueness: true
   validates :custom_domain, uniqueness: true, allow_nil: true
   validates :color, format: { with: /\A#(?:\h{3}|\h{6})\z/ }, allow_blank: true
-  before_validation :normalize_config
   validate :validate_config
   validate :validate_analytics
   validates_with JsonSchemaValidator,
@@ -179,6 +180,12 @@ class Portal < ApplicationRecord
   end
 
   private
+
+  def invalidate_brand_binding
+    return unless changes_to_save.keys.intersect?(%w[account_id custom_domain archived slug])
+
+    self.ssl_settings = ssl_settings.merge('brand_revision' => SecureRandom.uuid)
+  end
 
   def normalize_config
     self.config = persisted_config.merge((config || {}).deep_stringify_keys)
