@@ -25,7 +25,8 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
     @is_internal_preview = @preview_article.present?
     set_locale_switch_urls
     @og_image_url = helpers.set_og_image_url(@portal.name, @article.title)
-    @parsed_content = render_article_content(@article.content.to_s)
+    response.set_header('Cache-Control', 'private, no-store')
+    @parsed_content = render_article_content
   end
 
   def show_markdown
@@ -106,8 +107,15 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
     params.permit(:slug, :category_slug, :locale, :id, :article_slug, :preview_token)
   end
 
-  def render_article_content(content)
-    ChatwootMarkdownRenderer.new(content).render_article
+  def render_article_content
+    cache = ::Chartwebprem::PublicArticleCache.new(@article)
+    anonymous = !@is_internal_preview && @article.account_id == @portal.account_id && ::Chartwebprem::PublicArticleCache.anonymous?(request)
+    response.set_header('X-Article-Cache', 'bypass')
+    return cache.render unless anonymous
+
+    result = cache.fetch
+    response.set_header('X-Article-Cache', result.source)
+    result.html
   end
 end
 

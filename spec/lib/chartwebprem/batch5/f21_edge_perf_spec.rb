@@ -1,83 +1,44 @@
-# frozen_string_literal: true
-
-require 'tmpdir'
-require_relative '../../../../lib/chartwebprem/persistence/active_record_repository'
-require_relative '../../../../lib/chartwebprem/batch5/f21_edge_perf'
+require 'rails_helper'
 
 RSpec.describe Chartwebprem::Batch5::F21EdgePerf do
-  let(:tmpdir) { Dir.mktmpdir }
-  let(:db_path) { File.join(tmpdir, 'f21_test.sqlite3') }
-  let(:repo) { Chartwebprem::Persistence::ActiveRecordRepository.new(sqlite_path: db_path) }
-  let(:degraded_registry) { Chartwebprem::RuntimePrimitives::TenantDegradedRegistry.new }
-  let(:service) { described_class.new(repo: repo, degraded_registry: degraded_registry) }
+  let(:account) { create(:account) }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:portal) { create(:portal, account: account) }
+  let(:repo) do
+    Chartwebprem::Persistence::DomainRepository.new(account: account, user: admin, feature: described_class::FEATURE_ID,
+                                                    signing_secret: SecureRandom.hex(32))
+  end
+  let(:service) { described_class.new(account: account, user: admin, repo: repo) }
+  let(:errors) { Chartwebprem::RuntimePrimitives }
 
-  after { FileUtils.rm_rf(tmpdir) }
-
-  it 'computes P95 latency reduction >= 40% SLA, deterministic singleflight SHA-256 key, and CloudEvent 1.0' do
-    res = service.create_benchmark(
-      tenant_id: 'acct-1',
-      actor_id: 'user-1',
-      route_key: '/api/v1/accounts/conversations',
-      baseline_samples_ms: [180, 200, 220, 250, 300],
-      optimized_samples_ms: [45, 55, 60, 75, 90],
-      cache_hit_rate: 0.92,
-      idempotency_key: 'idem-f21-1'
-    )
-
-    p = res[:record][:payload]
-    expect(p['sla_met']).to be(true)
-    expect(p['reduction_pct']).to be >= 40.0
-    expect(p['singleflight_key_sha256']).to match(/\A[0-9a-f]{64}\z/)
-    expect(res[:event]['specversion']).to eq('1.0')
+  it 'limits the workload to small published articles in an active portal' do
+    create(:article, portal: portal, status: :draft)
+    create(:article, portal: portal, content: 'x' * (described_class::MAX_BYTES + 1))
+    target = create(:article, portal: portal)
+    expect(service.dashboard[:articles].pluck(:id)).to eq([target.id])
+    portal.update!(archived: true)
+    expect(service.dashboard[:articles]).to be_empty
   end
 
-  it 'bypasses cache in degraded mode and enforces validation, idempotency, locking, tenant isolation, and immutable usage' do
-    degraded_registry.set('acct-deg', true)
-    deg = service.create_benchmark(
-      tenant_id: 'acct-deg',
-      actor_id: 'user-1',
-      route_key: '/api/v1/accounts/conversations',
-      baseline_samples_ms: [200, 250],
-      optimized_samples_ms: [50, 60]
-    )
-    expect(deg[:record][:payload]['degraded_mode']).to be(true)
-    expect(deg[:record][:payload]['recommended_ttl_seconds']).to eq(0)
+  it 'rejects a reused key for another article and malformed stream cursors' do
+    create_list(:article, 2, portal: portal)
+    first, second = service.dashboard[:articles]
+    result = service.run(first[:id], first[:version], 'repeat')
+    expect(result[:payload]['samples']).to eq(20)
+    expect { service.run(second[:id], second[:version], 'repeat') }.to raise_error(errors::ConflictError)
+    expect { service.stream('-9') }.to raise_error(errors::ValidationError)
+    expect(service.stream('1')).to be_empty
+    expect(service.dashboard[:items].size).to eq(1)
+  end
 
-    expect do
-      service.create_benchmark(
-        tenant_id: 'acct-1', actor_id: 'user-1', route_key: '/r', baseline_samples_ms: [], optimized_samples_ms: [10]
-      )
-    end.to raise_error(ArgumentError, /non-empty/)
-
-    first = service.create_benchmark(
-      tenant_id: 'acct-1', actor_id: 'user-1', route_key: '/r1',
-      baseline_samples_ms: [200], optimized_samples_ms: [80], idempotency_key: 'idem-1'
-    )
-    replay = service.create_benchmark(
-      tenant_id: 'acct-1', actor_id: 'user-1', route_key: '/r1',
-      baseline_samples_ms: [200], optimized_samples_ms: [80], idempotency_key: 'idem-1'
-    )
-    expect(replay[:record][:id]).to eq(first[:record][:id])
-
-    expect do
-      service.get_benchmark(tenant_id: 'acct-2', id: first[:record][:id])
-    end.to raise_error(Chartwebprem::RuntimePrimitives::NotFoundError)
-
-    updated = service.update_benchmark(
-      tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1,
-      baseline_samples_ms: [200], optimized_samples_ms: [70]
-    )
-    expect(updated[:record][:version]).to eq(2)
-
-    expect do
-      service.update_benchmark(
-        tenant_id: 'acct-1', actor_id: 'user-1', id: first[:record][:id], expected_version: 1,
-        baseline_samples_ms: [200], optimized_samples_ms: [70]
-      )
-    end.to raise_error(Chartwebprem::RuntimePrimitives::ConflictError)
-
-    usage_before = service.total_usage(tenant_id: 'acct-1')
-    service.delete_benchmark(tenant_id: 'acct-1', id: first[:record][:id])
-    expect(service.total_usage(tenant_id: 'acct-1')).to eq(usage_before)
+  it 'keeps history readable after the switch is disabled while denying new measurements' do
+    article = create(:article, portal: portal)
+    version = service.dashboard[:articles].sole[:version]
+    service.run(article.id, version, 'first')
+    with_modified_env('CHARTWEBPREM_ARTICLE_CACHE' => 'false') do
+      expect(service.dashboard[:disabled]).to be(true)
+      expect(service.dashboard[:items].size).to eq(1)
+      expect { service.run(article.id, version, 'next') }.to raise_error(errors::CircuitOpenError)
+    end
   end
 end

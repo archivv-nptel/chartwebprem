@@ -1,0 +1,482 @@
+[
+  {
+    "id": "R21-F01",
+    "label": "Co-Pilot Sidecar",
+    "path": "copilot",
+    "alias": "ts-ai-agent-co-pilot-sidecar"
+  },
+  {
+    "id": "R21-F02",
+    "label": "Omnichannel Inbox",
+    "path": "omnichannel",
+    "alias": "omnichannel-unified-inbox-web-wa-email"
+  },
+  {
+    "id": "R21-F03",
+    "label": "KB Deflection",
+    "path": "kb-deflection",
+    "alias": "r42-knowledge-base-autonomous-deflection"
+  },
+  {
+    "id": "R21-F04",
+    "label": "SLA Routing",
+    "path": "sla-routing",
+    "alias": "sla-timers-escalation-routing"
+  },
+  {
+    "id": "R21-F05",
+    "label": "CRM Context Sidebar",
+    "path": "crm-sidebar",
+    "alias": "r26-crm-account-context-sidebar"
+  },
+  {
+    "id": "R21-F06",
+    "label": "Voice & Screen Escalation",
+    "path": "voice-escalation",
+    "alias": "r27-live-voice-screen-share-escalation"
+  },
+  {
+    "id": "R21-F07",
+    "label": "CSAT/NPS Handoff",
+    "path": "csat-nps",
+    "alias": "csat-nps-handoff-to-r22-surveys"
+  },
+  {
+    "id": "R21-F08",
+    "label": "Multi-Brand Portal",
+    "path": "multi-brand",
+    "alias": "multi-brand-help-center-portal"
+  },
+  {
+    "id": "R21-F09",
+    "label": "ReBAC & Tenant Isolation",
+    "path": "rebac-isolation",
+    "alias": "r22-authzed-rebac-tenant-isolation"
+  },
+  {
+    "id": "R21-F10",
+    "label": "AI Router & DLP Guardrails",
+    "path": "ai-router",
+    "alias": "r38-unified-ai-router-dlp-guardrails"
+  },
+  {
+    "id": "R21-F11",
+    "label": "Telemetry & SLO Hook",
+    "path": "telemetry-slo",
+    "alias": "r07-telemetry-error-usage-metering-hook"
+  },
+  {
+    "id": "R21-F12",
+    "label": "Typed MCP Gateway",
+    "path": "mcp-gateway",
+    "alias": "typed-mcp-server-tool-schema-contract"
+  },
+  {
+    "id": "R21-F13",
+    "label": "CloudEvents Bridge",
+    "path": "cloudevents-bridge",
+    "alias": "r03-cloudevents-durable-workflow-bridge"
+  },
+  {
+    "id": "R21-F14",
+    "label": "Hybrid Lexical-Vector Search",
+    "path": "hybrid-search",
+    "alias": "r24-hybrid-lexical-vector-search-adapter"
+  },
+  {
+    "id": "R21-F15",
+    "label": "Automated CI Quality Suite",
+    "path": "ci-quality-suite",
+    "alias": "automated-contract-load-regression-ci-suite"
+  },
+  {
+    "id": "R21-F16",
+    "label": "Frozen v1.0 SDK Grants",
+    "path": "sdk-grants",
+    "alias": "frozen-v1-0-openapi-grpc-typed-client-sdks"
+  },
+  {
+    "id": "R21-F17",
+    "label": "Storage Partitioning & Backup",
+    "path": "storage-partitions",
+    "alias": "postgres-object-store-partitioning-backup"
+  },
+  {
+    "id": "R21-F18",
+    "label": "Zero-Knowledge E2EE Vault",
+    "path": "e2ee-vault",
+    "alias": "r08-zero-knowledge-e2ee-sensitive-vault-mode"
+  },
+  {
+    "id": "R21-F19",
+    "label": "Zero-Friction Onboarding Importer",
+    "path": "onboarding-importer",
+    "alias": "zero-friction-importer-interactive-templates"
+  },
+  {
+    "id": "R21-F20",
+    "label": "Stripe Usage Metering & Billing",
+    "path": "billing-entitlements",
+    "alias": "stripe-usage-metering-self-serve-billing"
+  },
+  {
+    "id": "R21-F21",
+    "label": "Edge Caching & Latency",
+    "path": "edge-perf",
+    "alias": "edge-caching-streaming-latency-optimization"
+  },
+  {
+    "id": "R21-F22",
+    "label": "CRDT Multiplayer Co-Editing",
+    "path": "crdt-collab",
+    "alias": "r11-crdt-multiplayer-co-editing-presence"
+  },
+  {
+    "id": "R21-F23",
+    "label": "Embedded Analytics & BI",
+    "path": "embedded-analytics",
+    "alias": "r37-embedded-analytics-executive-dashboards"
+  },
+  {
+    "id": "R21-F24",
+    "label": "Deterministic PDF Export",
+    "path": "pdf-export",
+    "alias": "r01-deterministic-pdf-branded-report-export"
+  },
+  {
+    "id": "R21-F25",
+    "label": "Feature Flags & Rollouts",
+    "path": "feature-flags",
+    "alias": "r16-feature-flags-controlled-rollout-sdk"
+  },
+  {
+    "id": "R21-F26",
+    "label": "Branded Email Edge & Reply Pipe",
+    "path": "email-edge",
+    "alias": "r25-branded-email-edge-inbound-reply-pipe"
+  },
+  {
+    "id": "R21-F27",
+    "label": "SSO/SCIM & Immutable Audit Log",
+    "path": "sso-scim",
+    "alias": "sso-saml-oidc-scim-immutable-audit-log"
+  },
+  {
+    "id": "R21-F28",
+    "label": "LightRAG Multi-Hop Graph",
+    "path": "lightrag-graph",
+    "alias": "r42-lightrag-multi-hop-context-enrichment"
+  },
+  {
+    "id": "R21-F29",
+    "label": "Multilingual TTS & Voice Mode",
+    "path": "voice-tts",
+    "alias": "r02-multilingual-tts-r10-voice-command-mode"
+  },
+  {
+    "id": "R21-F30",
+    "label": "Neural OCR & Attachment Ingestion",
+    "path": "neural-ocr",
+    "alias": "r34-neural-ocr-r43-attachment-ingestion"
+  },
+  {
+    "id": "R21-F31",
+    "label": "Air-Gapped Sovereign Bundle",
+    "path": "sovereign-bundle",
+    "alias": "air-gapped-sovereign-docker-helm-bundle"
+  },
+  {
+    "id": "R21-F32",
+    "label": "Sandboxed Plugin Runtime",
+    "path": "plugin-runtime",
+    "alias": "sandboxed-plugin-marketplace-hook-runtime"
+  },
+  {
+    "id": "R21-F33",
+    "label": "Full i18n, RTL & Compliance",
+    "path": "i18n-compliance",
+    "alias": "full-i18n-rtl-regional-compliance-pack"
+  },
+  {
+    "id": "R21-F34",
+    "label": "Offline-First PWA & Push",
+    "path": "offline-pwa",
+    "alias": "offline-first-responsive-pwa-push-alerts"
+  },
+  {
+    "id": "R21-F35",
+    "label": "Autonomous Domain Agent v2",
+    "path": "autonomous-agent",
+    "alias": "self-optimizing-autonomous-domain-agent-v2"
+  },
+  {
+    "id": "R21-F36",
+    "label": "Multi-Region Geo-Replication",
+    "path": "multi-region",
+    "alias": "active-active-multi-region-geo-replication"
+  },
+  {
+    "id": "R21-F37",
+    "label": "Federated Sharing & Marketplace",
+    "path": "federation-marketplace",
+    "alias": "cross-org-federated-sharing-data-marketplace"
+  },
+  {
+    "id": "R21-F38",
+    "label": "Standalone Web Application",
+    "path": "standalone-web",
+    "alias": "standalone-web-application"
+  },
+  {
+    "id": "R21-F39",
+    "label": "Native Desktop Application",
+    "path": "desktop-app",
+    "alias": "native-desktop-application"
+  },
+  {
+    "id": "R21-F40",
+    "label": "P1 Meridian Platform Integration",
+    "path": "platform-integration",
+    "alias": "p1-meridian-revenue-os-platform-integration"
+  },
+  {
+    "id": "R21-F41",
+    "label": "MCP Action-Procedure Engine",
+    "path": "mcp-action-engine",
+    "alias": "deterministic-mcp-action-procedure-engine"
+  },
+  {
+    "id": "R21-F42",
+    "label": "AI Resolution Replay Simulator",
+    "path": "replay-simulator",
+    "alias": "pre-deployment-ai-resolution-replay-simulator"
+  },
+  {
+    "id": "R21-F43",
+    "label": "Frustration & Churn Escalation Gate",
+    "path": "frustration-gate",
+    "alias": "real-time-frustration-churn-risk-escalation-gate"
+  },
+  {
+    "id": "R21-F44",
+    "label": "Zero-Hallucination Citation Guard",
+    "path": "citation-guard",
+    "alias": "zero-hallucination-citation-locked-reply-guard"
+  },
+  {
+    "id": "R21-F45",
+    "label": "Structured Data Collector Cards",
+    "path": "data-collector-cards",
+    "alias": "multi-turn-structured-data-collector-cards"
+  },
+  {
+    "id": "R21-F46",
+    "label": "Post-Resolution Follow-Up & Reopen Guard",
+    "path": "reopen-guard",
+    "alias": "autonomous-post-resolution-follow-up-reopen-guard"
+  },
+  {
+    "id": "R21-F47",
+    "label": "Slack Connect & MS Teams Hub",
+    "path": "shared-channel-hub",
+    "alias": "native-b2b-slack-connect-ms-teams-shared-channel-hub"
+  },
+  {
+    "id": "R21-F48",
+    "label": "Side-Conversation Engineering Escalation",
+    "path": "side-conversation-escalation",
+    "alias": "side-conversation-engineering-escalation"
+  },
+  {
+    "id": "R21-F49",
+    "label": "Agent Collision-Lock & Live Co-Drafting",
+    "path": "collision-lock",
+    "alias": "multiplayer-agent-collision-lock-live-co-drafting"
+  },
+  {
+    "id": "R21-F50",
+    "label": "Unified Customer Portal & Org Sharing",
+    "path": "customer-portal",
+    "alias": "unified-customer-portal-org-wide-ticket-sharing"
+  },
+  {
+    "id": "R21-F51",
+    "label": "Revenue-Tier & Renewal-Aware SLA",
+    "path": "revenue-sla-engine",
+    "alias": "r26-revenue-tier-renewal-aware-sla-engine"
+  },
+  {
+    "id": "R21-F52",
+    "label": "Follow-the-Sun Business-Hours SLA Clock",
+    "path": "business-hours-sla-clock",
+    "alias": "follow-the-sun-holiday-shift-business-hours-sla-clock"
+  },
+  {
+    "id": "R21-F53",
+    "label": "Skills, Language & Capacity Routing",
+    "path": "skills-routing-engine",
+    "alias": "skills-language-capacity-weighted-routing-engine"
+  },
+  {
+    "id": "R21-F54",
+    "label": "Predictive SLA Breach & Auto-Swarm",
+    "path": "predictive-sla-swarm",
+    "alias": "predictive-sla-breach-auto-swarm-escalation"
+  },
+  {
+    "id": "R21-F55",
+    "label": "Zero-Markup Meta WhatsApp Optimizer",
+    "path": "whatsapp-cost-optimizer",
+    "alias": "zero-markup-meta-whatsapp-business-cost-optimizer"
+  },
+  {
+    "id": "R21-F56",
+    "label": "R12 Postiz Social-DM Bridge",
+    "path": "social-dm-bridge",
+    "alias": "r12-postiz-bidirectional-social-dm-escalation-bridge"
+  },
+  {
+    "id": "R21-F57",
+    "label": "Transactional Email Edge Bridge",
+    "path": "email-edge-bridge",
+    "alias": "transactional-email-edge-bridge-r25-thread-de-duper"
+  },
+  {
+    "id": "R21-F58",
+    "label": "Proactive Outage Banners",
+    "path": "outage-banner-deflection",
+    "alias": "in-app-proactive-outage-banners-incident-deflection"
+  },
+  {
+    "id": "R21-F59",
+    "label": "Voice-Agent Warm Handoff",
+    "path": "voice-warm-handoff",
+    "alias": "r27-livekit-webrtc-sip-voice-agent-to-human-warm-handoff"
+  },
+  {
+    "id": "R21-F60",
+    "label": "Multilingual Voice & Chat Translation",
+    "path": "multilingual-translation",
+    "alias": "live-real-time-multilingual-voice-chat-translation"
+  },
+  {
+    "id": "R21-F61",
+    "label": "Co-Browsing & Session-Replay Peek",
+    "path": "cobrowse-session-replay",
+    "alias": "live-co-browsing-permissioned-session-replay-peek"
+  },
+  {
+    "id": "R21-F62",
+    "label": "R18 Callback & Screen-Share Card",
+    "path": "callback-booking-card",
+    "alias": "one-click-r18-callback-screen-share-booking-card"
+  },
+  {
+    "id": "R21-F63",
+    "label": "Automated AI QA Scorecard",
+    "path": "ai-qa-scorecard",
+    "alias": "100-automated-ai-qa-scorecard-coaching-rubric"
+  },
+  {
+    "id": "R21-F64",
+    "label": "Survey-Less Inferred CSAT & CES",
+    "path": "inferred-csat-ces",
+    "alias": "survey-less-inferred-csat-effort-score-ces-engine"
+  },
+  {
+    "id": "R21-F65",
+    "label": "VoC Bug & Feature-Request Miner",
+    "path": "voc-insight-miner",
+    "alias": "voice-of-customer-voc-bug-feature-request-miner"
+  },
+  {
+    "id": "R21-F66",
+    "label": "R16 Prompt A/B Experimentation",
+    "path": "prompt-ab-experimentation",
+    "alias": "r16-support-script-ai-prompt-ab-experimentation"
+  },
+  {
+    "id": "R21-F67",
+    "label": "Self-Healing KB Gap Drafter",
+    "path": "knowledge-gap-drafter",
+    "alias": "self-healing-help-center-knowledge-gap-auto-drafter"
+  },
+  {
+    "id": "R21-F68",
+    "label": "GEO Help Center (llms.txt)",
+    "path": "geo-help-center",
+    "alias": "geo-ready-help-center-llms-txt-md-r24-hybrid-search"
+  },
+  {
+    "id": "R21-F69",
+    "label": "Multi-Brand Help Centers",
+    "path": "multibrand-help-centers",
+    "alias": "multi-brand-multi-language-help-centers-custom-domains"
+  },
+  {
+    "id": "R21-F70",
+    "label": "Troubleshooter Decision Trees",
+    "path": "troubleshooter-trees",
+    "alias": "interactive-product-troubleshooter-decision-trees"
+  },
+  {
+    "id": "R21-F71",
+    "label": "PII/PCI Auto-Redaction & HIPAA Vault",
+    "path": "pii-pci-redaction-vault",
+    "alias": "real-time-pii-pci-auto-redaction-hipaa-vault-mode"
+  },
+  {
+    "id": "R21-F72",
+    "label": "R22 ReBAC Custom Roles & Audit",
+    "path": "rebac-custom-roles",
+    "alias": "granular-r22-rebac-custom-roles-scopes-audit-logs"
+  },
+  {
+    "id": "R21-F73",
+    "label": "Support MCP Server",
+    "path": "support-mcp-server",
+    "alias": "production-support-mcp-server-for-external-ai-agents"
+  },
+  {
+    "id": "R21-F74",
+    "label": "One-Click Helpdesk Migrator",
+    "path": "one-click-migrator",
+    "alias": "zero-downtime-intercom-zendesk-freshdesk-one-click-migrator"
+  },
+  {
+    "id": "R21-F75",
+    "label": "Refund & Order Sidebar Apps",
+    "path": "commerce-sidebar-apps",
+    "alias": "automated-refund-order-subscription-sidebar-apps"
+  },
+  {
+    "id": "R21-F76",
+    "label": "R01 Executive SLA & QBR PDF",
+    "path": "qbr-pdf-generator",
+    "alias": "r01-executive-support-sla-qbr-pdf-report-generator"
+  },
+  {
+    "id": "R21-F77",
+    "label": "Sharded Sidekiq & Partitioned PG",
+    "path": "sharded-sidekiq-pg-core",
+    "alias": "high-throughput-sharded-sidekiq-partitioned-pg-core"
+  },
+  {
+    "id": "R21-F78",
+    "label": "Sovereign Air-Gapped Residency",
+    "path": "sovereign-residency",
+    "alias": "sovereign-air-gapped-regional-data-residency-mode"
+  },
+  {
+    "id": "R21-F79",
+    "label": "Open-Weight AI Model Registry",
+    "path": "open-weight-model-registry",
+    "alias": "open-weight-ai-model-research-registry"
+  },
+  {
+    "id": "R21-F80",
+    "label": "Autonomous NL AI Execution",
+    "path": "autonomous-nl-execution",
+    "alias": "autonomous-natural-language-ai-execution"
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "EDGE_PERF": {
+    "TITLE": "Article rendering performance",
+    "REFRESH": "Refresh results",
+    "DENIED": "You no longer have access to these results.",
+    "CONFLICT": "This article changed. Refresh before measuring again.",
+    "LIMIT": "Too many requests. Retry shortly.",
+    "ERROR": "Unable to measure rendering. Refresh and try again.",
+    "RUNNING": "Loading performance data…",
+    "DETAIL": "Compare the 95th percentile of 20 uncached renders with 20 warm cache reads. This measures server rendering time only.",
+    "DISABLED": "Measurements are paused. Previous results remain available.",
+    "EMPTY": "Publish an article up to 16 KiB in an active help center to run a test.",
+    "ARTICLE": "Published article",
+    "RUN": "Measure rendering",
+    "HISTORY": "Recent measurements",
+    "NO_RUNS": "No measurements yet.",
+    "RESULT": "Article {id} · {pct}% reduction",
+    "TIMES": "p95 · {before} μs uncached · {after} μs cached",
+    "MET": "Reached the 40% target",
+    "MISSED": "Below the 40% target",
+    "CHOICE": "{title} ({locale})"
+  }
+}
