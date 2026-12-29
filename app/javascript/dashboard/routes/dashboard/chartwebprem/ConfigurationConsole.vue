@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAbortableRequest } from 'dashboard/composables/useAbortableRequest';
@@ -23,6 +23,14 @@ const editing = ref(null);
 const deleting = ref(null);
 const page = ref(1);
 const feature = computed(() => catalog.value[selected.value]);
+const modules = import.meta.glob('./operations/R21-F*.vue');
+const operationPanels = Object.fromEntries(
+  Object.entries(modules).map(([path, loader]) => [
+    path.split('/').pop().replace('.vue', ''),
+    defineAsyncComponent(loader),
+  ])
+);
+const operationPanel = computed(() => operationPanels[feature.value?.id]);
 let submission;
 
 function resetForm() {
@@ -189,6 +197,12 @@ function remove(item) {
     />
     <template v-if="feature">
       <h2 class="my-3 text-lg font-medium">{{ feature.label }}</h2>
+      <component
+        :is="operationPanel"
+        v-if="operationPanel"
+        :key="accountId + '-' + feature.id"
+        :account-id="accountId"
+      />
       <p>{{ t('CW_CONFIG.USAGE', { usage }) }}</p>
       <p v-if="!isPending && !error && !items.length">
         {{ t('CW_CONFIG.EMPTY') }}

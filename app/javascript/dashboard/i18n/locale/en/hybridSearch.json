@@ -1,0 +1,23 @@
+{
+  "PORTAL_SEARCH": {
+    "TITLE":"Search published articles",
+    "PORTAL":"Portal ID",
+    "QUERY":"Article query",
+    "CREATE":"Capture articles",
+    "DELETE":"Remove checkpoint",
+    "NEXT":"Capture next page",
+    "REFRESH":"Refresh articles",
+    "RELOAD":"Reload checkpoints",
+    "SEARCH":"Search page",
+    "PAGE":"Portal {portal} · After {start} · {count} articles",
+    "BUSY":"Updating search…",
+    "EMPTY":"No article checkpoints yet.",
+    "NONE":"No current matches. Refresh articles after edits.",
+    "LOCAL":"Local keyword results. Remote search is unavailable or disabled.",
+    "REMOTE":"Hybrid results",
+    "DENIED":"Administrator access is required.",
+    "INVALID":"Check the portal, published articles and search query.",
+    "CONFLICT":"Checkpoint changed. Reload before retrying.",
+    "FAILED":"Search unavailable. Reload and try again."
+  }
+}
