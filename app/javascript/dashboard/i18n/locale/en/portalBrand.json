@@ -1,0 +1,23 @@
+{
+  "PORTAL_BRAND": {
+    "TITLE":"Help center brands",
+    "NAME":"Brand name",
+    "HOST":"Verified host",
+    "LOCALE":"Published locale",
+    "ID":"Portal ID",
+    "COLOR":"Brand color",
+    "SAVE":"Save draft",
+    "EMPTY":"No brands saved.",
+    "RELOAD":"Reload brands",
+    "BUSY":"Updating brands…",
+    "INIT":"Initialize",
+    "MOUNT":"Mount theme",
+    "RENDER":"Publish brand",
+    "TEARDOWN":"Withdraw brand",
+    "DELETE":"Delete brand",
+    "DENIED":"Administrator access is required.",
+    "INVALID":"Check the host, portal ID, locale and color.",
+    "STALE":"This brand changed. Reload brands and try again.",
+    "ERROR":"Unable to update brands. Reload to check the current state."
+  }
+}

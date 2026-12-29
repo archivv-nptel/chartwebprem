@@ -3,6 +3,19 @@
 <meta name="turbo-cache-control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
+<% if @brand_key %>
+  <meta name="turbo-visit-control" content="reload">
+  <meta name="portal-theme-key" content="theme-<%= @brand_key %>">
+<% end %>
+<% if @brand && !@brand['static_fallback'] %>
+  <meta name="portal-brand" content="<%= @portal.color %>" data-abi="<%= @brand['abi_version'] %>">
+  <style>
+    [data-brand-mode="wasm"] .appearance-menu button:focus-visible {
+      outline: 2px solid var(--dynamic-portal-color);
+      box-shadow: 0 0 0 4px var(--brand-contrast);
+    }
+  </style>
+<% end %>
 <%= vite_client_tag %>
 <%= vite_javascript_tag 'portal' %>
 <style>
@@ -25,14 +38,15 @@
 <%# Skip analytics on internal previews (dashboard preview iframe, signed article previews) so they don't count as visitor traffic or record the preview token. %>
 <%= render 'layouts/portal_analytics' unless @is_plain_layout_enabled || @is_internal_preview %>
 
+<script>window.portalThemeKey = document.querySelector('meta[name="portal-theme-key"]')?.content || 'theme';</script>
 <% unless @theme_from_params.blank? %>
 <%# this adds the theme from params, ensuring that there a localstorage value set %>
 <%# this will further trigger the next script to ensure color mode is toggled without a FOUC %>
-<script>localStorage.theme = '<%= @theme_from_params %>';</script>
+<script>localStorage[window.portalThemeKey] = '<%= @theme_from_params %>';</script>
 <% end %>
 
 <script>
-  if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+  if (localStorage[window.portalThemeKey] === 'dark' || (!(window.portalThemeKey in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
     // we can use document.body here but that would mean pushing this script inside the body
     // since the body is not created yet. This is done to avoid FOUC, at a tiny cost of Time to Interactive
     document.documentElement.classList.add('dark')

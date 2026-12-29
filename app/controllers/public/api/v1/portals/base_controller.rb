@@ -1,5 +1,6 @@
 class Public::Api::V1::Portals::BaseController < PublicController
   include SwitchLocale
+  include VerifiedPortalBrand
 
   before_action :show_plain_layout
   before_action :set_color_scheme
@@ -37,6 +38,8 @@ class Public::Api::V1::Portals::BaseController < PublicController
   end
 
   def set_locale(&)
+    return I18n.with_locale(validate_and_get_locale(@locale), &) if @verified_host
+
     switch_locale_with_portal(&) if params[:locale].present?
     switch_locale_with_article(&) if params[:article_slug].present?
 

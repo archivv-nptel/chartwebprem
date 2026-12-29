@@ -55,9 +55,9 @@ export const updateThemeInHeader = theme => {
 export const switchTheme = theme => {
   // Update localStorage
   if (theme === 'system') {
-    localStorage.removeItem('theme');
+    localStorage.removeItem(window.portalThemeKey || 'theme');
   } else {
-    localStorage.theme = theme;
+    localStorage[window.portalThemeKey || 'theme'] = theme;
   }
 
   const resolvedTheme = getResolvedTheme(theme);
@@ -121,7 +121,10 @@ export const initializeMediaQueryListener = () => {
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
   mediaQuery.addEventListener('change', () => {
-    if (['light', 'dark'].includes(localStorage.theme)) return;
+    if (
+      ['light', 'dark'].includes(localStorage[window.portalThemeKey || 'theme'])
+    )
+      return;
 
     switchTheme('system');
   });
@@ -131,7 +134,7 @@ export const initializeTheme = () => {
   if (window.portalConfig.isPlainLayoutEnabled === 'true') return;
   // start with updating the theme in the header, this will set the current theme on the button
   // and set the hover color at the start of init, this is set again when the theme is switched
-  switchTheme(localStorage.theme || 'system');
+  switchTheme(localStorage[window.portalThemeKey || 'theme'] || 'system');
 
   window.updateThemeInHeader = updateThemeInHeader;
 
