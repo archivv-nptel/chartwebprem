@@ -52,6 +52,9 @@ class Chartwebprem::PublicArticleCache
       value = LOCAL.read(identity)
       value ? Result.new(value, 'coalesced') : fill(identity)
     end
+  rescue StandardError => error
+    Rails.logger.warn("Public article cache bypassed: #{error.class}: #{error.message}")
+    Result.new(render, 'miss')
   end
 
   def render
