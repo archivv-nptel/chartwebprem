@@ -1,0 +1,27 @@
+{
+  "STORAGE_ARCHIVE": {
+    "TITLE": "Category backups",
+    "INFO": "Restore writes to the isolated archive. Live categories stay unchanged.",
+    "DAYS": "Retention in days",
+    "CREATE": "Back up categories",
+    "REFRESH": "Refresh backups",
+    "EMPTY": "No backups yet.",
+    "BUSY": "Checking backups…",
+    "DENIED": "You need administrator access to manage backups.",
+    "DOWN": "Backup service unavailable. Retry after service recovery.",
+    "CONFLICT": "The backup changed or its checksum failed. Refresh and inspect it before retrying.",
+    "INVALID": "Use 7–3650 days. Large exports must be split by the operator.",
+    "VERIFY": "Verify archive",
+    "GOOD": "Archive checksum matches",
+    "BAD": "Archive checksum mismatch",
+    "RESTORE": "Restore archive",
+    "PURGE": "Delete expired backup",
+    "CONFIRM": "Confirm deletion",
+    "CANCEL": "Cancel",
+    "VERSION": "Version {version}",
+    "COUNT": "{count} categories",
+    "RETAIN": "Retain through {date}",
+    "RESTORED": "Restored at {date}",
+    "DIGEST": "Encrypted object SHA-256"
+  }
+}
