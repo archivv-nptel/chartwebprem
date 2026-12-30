@@ -37,6 +37,10 @@ class Chartwebprem::CompositionRoot
     raise Chartwebprem::AuditSigner::InvalidKeyring
   end
 
+  def self.build_edge_perf(repo:, account:, user:)
+    Chartwebprem::Batch5::F21EdgePerf.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
       tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,

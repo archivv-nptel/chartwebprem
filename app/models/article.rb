@@ -77,6 +77,7 @@ class Article < ApplicationRecord
   # ensuring that the position is always set correctly
   before_create :add_position_to_article
   after_save :category_id_changed_action, if: :saved_change_to_category_id?
+  after_commit(on: %i[update destroy]) { Chartwebprem::PublicArticleCache.invalidate(self) }
 
   enum :status, { draft: 0, published: 1, archived: 2 }
 

@@ -96,6 +96,16 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # The public article request specs render the portal layout. The Ruby
+      # dependency cache does not contain the Vite manifest or its entrypoints.
+      - name: Build portal assets for the Rails request specs
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm install --global pnpm@10.2.0
+          pnpm install --frozen-lockfile
+          bundle exec vite build --mode=test
+
       - name: Prepare the Rails test database
         run: bundle exec rails db:create db:schema:load
 
@@ -107,6 +117,8 @@ jobs:
             xargs -0 bundle exec rubocop --except Style/OneClassPerFile,Rails/IndexWith,Rails/IndexBy,Rails/NegateInclude
 
       - name: Run the foundation against Rails and PostgreSQL
+        env:
+          VITE_RUBY_AUTO_BUILD: 'false'
         run: |
           bundle exec rspec spec/lib/chartwebprem spec/controllers/api/v2/chartwebprem \
             --format documentation --format json --out /tmp/rspec-report.json
