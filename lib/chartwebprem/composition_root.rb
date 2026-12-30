@@ -37,6 +37,10 @@ class Chartwebprem::CompositionRoot
     raise Chartwebprem::AuditSigner::InvalidKeyring
   end
 
+  def self.build_archive(repo:, account:, actor_id:)
+    Chartwebprem::Batch4::F17StoragePartitions.new(repo: repo, account: account, actor_id: actor_id)
+  end
+
   def self.build_edge_perf(repo:, account:, user:)
     Chartwebprem::Batch5::F21EdgePerf.new(repo: repo, account: account, user: user)
   end

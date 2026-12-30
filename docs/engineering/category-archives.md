@@ -1,0 +1,29 @@
+# Category backups and isolated recovery
+
+The Batch 4 category backup panel is for account administrators. It captures category records for portals owned by that same account, including slugs, localized names and parent identifiers. A restore reconstructs a snapshot in the archive. It never replaces live portal data. This is a logical backup of one resource. Continue the normal database backup and point-in-time recovery policy for accounts, manifest records, live categories, articles and other data.
+
+## Provision an isolated store
+
+1. Apply the foundation migrations. Supply the current and retired audit keys, Redis and a distinct secret of at least 32 random bytes in `CHARTWEBPREM_ARCHIVE_KEY`. Keep the latter in a secret manager and escrow a recovery copy. An unavailable or different secret prevents decryption. Preserve the old secret for all retained objects during a rotation.
+2. Set up the Rails Active Storage service. For an S3-compatible endpoint, set `ACTIVE_STORAGE_SERVICE=s3_compatible`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET_NAME` and, when required, `STORAGE_FORCE_PATH_STYLE=true`. Use TLS, a private bucket, durable replication and least privilege for the application. Keep object versions at least as long as the configured retention period. The archive uses only server-generated keys under `chartwebprem/archive/v1/`. Disk service is suitable for development.
+3. Run `bundle exec rails chartwebprem:provision_archive` as the schema owner before enabling writes and monthly thereafter. This serializes provisioning and covers the current and following UTC months. Grant the application role schema usage and table read/write privileges. The dedicated `cw_archive` schema preserves PostgreSQL hash and range partition bounds outside the Rails Ruby schema dump. Include it explicitly in infrastructure backups. Every snapshot has one tenant, one UTC date and one UUID. The primary index also includes category ID.
+4. Run `bundle exec rails chartwebprem:cleanup_archive` every five minutes. Each pass removes up to 100 expired or abandoned objects. The worker locks each ticket, skips locked tickets and can retry deletes safely. Alert on overdue tickets and bucket failures. If an upload fails or the process exits before commit, a ticket persists for one hour before cleanup. A successful commit cancels that ticket atomically. Expiring a snapshot schedules object removal with the metadata change. A provider failure retains the ticket. Expiration never shortens object-lock or version-retention rules at the provider.
+
+## Contract and recovery drill
+
+Both `/api/v2/chartwebprem/storage-partitions/snapshots` and `/api/v2/chartwebprem/postgres-object-store-partitioning-backup/snapshots` use authenticated account membership and the `account_id` query parameter. Responses are private and uncached. Requests must never supply file paths, bucket names or checksums.
+
+- POST accepts JSON with `schema_version` 1 and integer `retention_days` from 7 to 3650. Supply an account-scoped `Idempotency-Key`. Repeat the same request and key after a lost response. A conflicting payload or actor is rejected. The per-snapshot limit is 10,000 categories and 16 MiB of plaintext JSON. A single scoped query captures a consistent row set. The server verifies the encrypted object by reading it back before it publishes a receipt.
+- GET lists the newest 100 manifests. GET by record ID verifies the ordered row digest. GET `stream` returns the account's audit events after `Last-Event-ID`. Inspect the CloudEvent and audit sequence without exporting category bodies.
+- POST `:id/restore` takes `schema_version` 1 and `expected_version`. The operation checks the encrypted object digest, authenticates the tenant and snapshot, compares the row digest, and replaces only the selected archive rows in a single transaction. Re-read the snapshot, verify `archive_matches` and compare live category counts and names with pre-drill values. Verify that a different account receives 404.
+- DELETE by record ID requires both version fields and the end of retention. Retrying a stale operation returns a conflict or missing resource. Refresh before retrying. A failed integrity check leaves the prior archive unchanged.
+
+S3 uses a 1.5 second connection timeout, 5 second read timeout and at most four attempts with SDK standard backoff. The per-account breaker opens after five failures in 30 seconds. During an outage operators can inspect stored manifests and validate existing archive rows when the local database and Redis remain available. Never treat a failed upload as a completed backup. Restore service, check credentials and run cleanup again.
+
+To pause capture, disable the operation at ingress and remove the archive key from application workers. To roll back, deploy the prior application and keep existing partition data, keys, object backups, cleanup tickets and manifests. Avoid dropping partitions while a retained snapshot references them.
+
+## Reproduce the indexed read budget
+
+Use an empty disposable PostgreSQL database named `cwp_archive_benchmark` on loopback with at least 16 GiB of free storage. Set `PGPORT`, `PGUSER` and `ARCHIVE_BENCHMARK=isolated`. Run `bundle exec ruby scripts/ci/archive_read_benchmark.rb` from the repository root. The script refuses a populated database. Discard the test database after reviewing the execution plan and percentiles.
+
+The fixture has 1,000 tenant IDs, two months, 50,000 snapshots and 1,000 synthetic category documents per snapshot. The measured interval includes the real indexed archive query, database transfer and JSON decoding. It excludes object retrieval, HTTP transport and population. Every sampled row is checked for tenant and order. The command fails when p95 is at least 90 ms. Repeat with representative document sizes and deployment hardware before sizing production capacity.
