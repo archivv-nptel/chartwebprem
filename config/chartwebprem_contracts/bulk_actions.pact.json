@@ -1,0 +1,34 @@
+{
+  "consumer": {
+    "name": "R21 dashboard"
+  },
+  "provider": {
+    "name": "Account bulk actions"
+  },
+  "interactions": [
+    {
+      "description": "Resolve visible conversations",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/accounts/1/bulk_actions",
+        "body": {
+          "type": "Conversation",
+          "ids": [
+            1
+          ],
+          "fields": {
+            "status": "resolved"
+          }
+        }
+      },
+      "response": {
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "2.0.0"
+    }
+  }
+}
