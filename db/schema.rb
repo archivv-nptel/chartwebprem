@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1099,6 +1099,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "account_external_id"], name: "idx_cw_rev_sla_tenant_acct"
+  end
+
+  create_table "chartwebprem_sdk_credentials", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.uuid "state_id", null: false
+    t.string "token_sha256", limit: 64, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["state_id"], name: "index_chartwebprem_sdk_credentials_on_state_id", unique: true
+    t.index ["tenant_id", "expires_at"], name: "index_chartwebprem_sdk_credentials_on_tenant_id_and_expires_at"
+    t.index ["token_sha256"], name: "index_chartwebprem_sdk_credentials_on_token_sha256", unique: true
+    t.check_constraint "token_sha256::text ~ '^[a-f0-9]{64}$'::text", name: "cw_sdk_digest_format"
   end
 
   create_table "chartwebprem_search_sync_checkpoints", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2341,6 +2354,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_182947) do
   add_foreign_key "chartwebprem_regional_shard_directory", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_reopen_guards", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_revenue_sla_policies", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_sdk_credentials", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_sdk_credentials", "chartwebprem_feature_states", column: "state_id", on_delete: :cascade
   add_foreign_key "chartwebprem_search_sync_checkpoints", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_social_escalations", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_sovereign_residencies", "accounts", column: "tenant_id", on_delete: :cascade

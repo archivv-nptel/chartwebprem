@@ -1,0 +1,23 @@
+{
+  "SDK_GRANTS": {
+    "TITLE": "API access for SDK v1",
+    "NAME": "Grant name",
+    "HOURS": "Lifetime in hours",
+    "SCOPES": "Allow only the operations this application needs",
+    "ISSUE": "Issue grant",
+    "ONCE": "Save this token in your secret manager now. It disappears in one minute and cannot be displayed again.",
+    "TOKEN": "One-time access token",
+    "HIDE": "Hide token",
+    "EXPIRES": "Expires {date}",
+    "ROTATE": "Rotate token for {hours} hours and invalidate the old one",
+    "REVOKE": "Revoke grant",
+    "RELOAD": "Refresh grants",
+    "BUSY": "Checking grants…",
+    "EMPTY": "No grants issued.",
+    "DENIED": "Administrator access is required.",
+    "INVALID": "Check the name, lifetime and selected permissions.",
+    "CONFLICT": "This grant changed. Refresh the list before retrying.",
+    "FAILED": "The gateway is unavailable. Refresh to verify the current state.",
+    "REPLAY": "The grant already exists. Revoke it and issue a new one if you lost the token."
+  }
+}

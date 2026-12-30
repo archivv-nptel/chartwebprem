@@ -41,6 +41,10 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch5::F21EdgePerf.new(repo: repo, account: account, user: user)
   end
 
+  def self.build_sdk_grants(repo:, tenant_id:, actor_id:)
+    Chartwebprem::Batch4::F16SdkGrants.new(repo: repo, tenant_id: tenant_id, actor_id: actor_id)
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
       tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,

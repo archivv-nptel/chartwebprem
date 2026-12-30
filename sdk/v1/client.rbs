@@ -1,0 +1,14 @@
+class ChartWebPremClient
+  def initialize: (String, String) -> void
+  type account = { account_id: Integer }
+  type page = { account_id: Integer, after_id: Integer, limit: Integer }
+  type change = { account_id: Integer, id: Integer, expected_status: String, status: String, request_key: String }
+  type entry = { id: Integer, label: String, status: String }
+  type results = { items: Array[entry], next_after_id: Integer }
+  type updated = { id: Integer, status: String }
+  type grant = { name: String, scopes: Array[String], expires_at: Integer }
+  def list_campaigns: (page) -> results
+  def list_conversations: (page) -> results
+  def change_status: (change) -> updated
+  def inspect_grant: (account) -> grant
+end

@@ -1,0 +1,49 @@
+syntax = "proto3";
+package meridian.chartwebprem.v1;
+
+message Account {
+  int32 account_id = 1;
+}
+
+message Page {
+  int32 account_id = 1;
+  int32 after_id = 2;
+  int32 limit = 3;
+}
+
+message Change {
+  int32 account_id = 1;
+  int32 id = 2;
+  string expected_status = 3;
+  string status = 4;
+  string request_key = 5;
+}
+
+message Entry {
+  int32 id = 1;
+  string label = 2;
+  string status = 3;
+}
+
+message Results {
+  repeated Entry items = 1;
+  int32 next_after_id = 2;
+}
+
+message Updated {
+  int32 id = 1;
+  string status = 2;
+}
+
+message Grant {
+  string name = 1;
+  repeated string scopes = 2;
+  uint32 expires_at = 3;
+}
+
+service AccountGateway {
+  rpc ListCampaigns (Page) returns (Results);
+  rpc ListConversations (Page) returns (Results);
+  rpc ChangeStatus (Change) returns (Updated);
+  rpc InspectGrant (Account) returns (Grant);
+}

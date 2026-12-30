@@ -1,0 +1,355 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "version": "1.0.0",
+    "title": "ChartWebPrem account gateway"
+  },
+  "paths": {
+    "/api/v2/chartwebprem/sdk/v1/list_campaigns": {
+      "post": {
+        "operationId": "list_campaigns",
+        "x-scope": "read:analytics",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Page"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Results"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid, unauthorized, stale, rate limited or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/chartwebprem/sdk/v1/list_conversations": {
+      "post": {
+        "operationId": "list_conversations",
+        "x-scope": "read:conversations",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Page"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Results"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid, unauthorized, stale, rate limited or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/chartwebprem/sdk/v1/change_status": {
+      "post": {
+        "operationId": "change_status",
+        "x-scope": "write:conversations",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Updated"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid, unauthorized, stale, rate limited or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/chartwebprem/sdk/v1/inspect_grant": {
+      "post": {
+        "operationId": "inspect_grant",
+        "x-scope": "admin:sdk",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Account"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grant"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid, unauthorized, stale, rate limited or unavailable"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 1,
+            "x-wire": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id"
+        ]
+      },
+      "Page": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 1,
+            "x-wire": "int32"
+          },
+          "after_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "x-field": 2,
+            "x-wire": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "x-field": 3,
+            "x-wire": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id",
+          "after_id",
+          "limit"
+        ]
+      },
+      "Change": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 1,
+            "x-wire": "int32"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 2,
+            "x-wire": "int32"
+          },
+          "expected_status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "pending"
+            ],
+            "x-field": 3,
+            "x-wire": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "pending"
+            ],
+            "x-field": 4,
+            "x-wire": "string"
+          },
+          "request_key": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+            "x-field": 5,
+            "x-wire": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id",
+          "id",
+          "expected_status",
+          "status",
+          "request_key"
+        ]
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 1,
+            "x-wire": "int32"
+          },
+          "label": {
+            "type": "string",
+            "x-field": 2,
+            "x-wire": "string"
+          },
+          "status": {
+            "type": "string",
+            "x-field": 3,
+            "x-wire": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "status"
+        ]
+      },
+      "Results": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "x-field": 1,
+            "x-wire": "Entry[]"
+          },
+          "next_after_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "x-field": 2,
+            "x-wire": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "next_after_id"
+        ]
+      },
+      "Updated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-field": 1,
+            "x-wire": "int32"
+          },
+          "status": {
+            "type": "string",
+            "x-field": 2,
+            "x-wire": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "Grant": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-field": 1,
+            "x-wire": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-field": 2,
+            "x-wire": "string[]"
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295,
+            "x-field": 3,
+            "x-wire": "uint32"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "scopes",
+          "expires_at"
+        ]
+      }
+    }
+  }
+}
