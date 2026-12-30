@@ -992,6 +992,24 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
     t.index ["tenant_id", "procedure_name"], name: "idx_cw_mcp_proc_tenant_name"
   end
 
+  create_table "chartwebprem_operation_receipts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "account_id", null: false
+    t.integer "conversation_id", null: false
+    t.bigint "account_user_id", null: false
+    t.string "feature_id", limit: 7, null: false
+    t.uuid "configuration_id", null: false
+    t.integer "configuration_version", null: false
+    t.string "request_key", limit: 128, null: false
+    t.string "effect_key", limit: 64
+    t.jsonb "result", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "feature_id", "effect_key"], name: "idx_cwp_operation_effect", unique: true
+    t.index ["account_id", "feature_id", "request_key"], name: "idx_cwp_operation_retry", unique: true
+    t.index ["account_user_id"], name: "idx_cwp_operation_actor"
+    t.index ["conversation_id", "feature_id", "created_at"], name: "idx_cwp_ticket_history"
+  end
+
   create_table "chartwebprem_outage_banners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "tenant_id", null: false
     t.string "incident_key", null: false
@@ -1123,6 +1141,42 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "index_name"], name: "idx_cw_search_ckpt_tenant_index", unique: true
+  end
+
+  create_table "chartwebprem_sla_clocks", force: :cascade do |t|
+    t.integer "account_id", null: false
+    t.integer "conversation_id", null: false
+    t.bigint "account_user_id", null: false
+    t.uuid "configuration_id", null: false
+    t.integer "configuration_version", null: false
+    t.string "status", null: false
+    t.datetime "measured_at", null: false
+    t.datetime "deadline_at"
+    t.datetime "refresh_at"
+    t.integer "elapsed_seconds", default: 0, null: false
+    t.integer "target_seconds", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "configuration_id"], name: "idx_on_account_id_configuration_id_cf10279ae3"
+    t.index ["account_user_id"], name: "index_chartwebprem_sla_clocks_on_account_user_id"
+    t.index ["configuration_id"], name: "index_chartwebprem_sla_clocks_on_configuration_id"
+    t.index ["conversation_id"], name: "index_chartwebprem_sla_clocks_on_conversation_id", unique: true
+    t.index ["refresh_at", "id"], name: "index_chartwebprem_sla_clocks_on_refresh_at_and_id", where: "(refresh_at IS NOT NULL)"
+    t.check_constraint "elapsed_seconds >= 0 AND target_seconds > 0 AND configuration_version > 0", name: "cwp_clock_positive"
+  end
+
+  create_table "chartwebprem_sla_pauses", force: :cascade do |t|
+    t.bigint "clock_id", null: false
+    t.datetime "started_at", null: false
+    t.datetime "ended_at"
+    t.string "reason", null: false
+    t.bigint "started_by"
+    t.bigint "ended_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["clock_id"], name: "cwp_one_open_pause", unique: true, where: "(ended_at IS NULL)"
+    t.index ["clock_id"], name: "index_chartwebprem_sla_pauses_on_clock_id"
+    t.check_constraint "ended_at IS NULL OR ended_at >= started_at", name: "cwp_pause_order"
   end
 
   create_table "chartwebprem_social_escalations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2344,6 +2398,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
   add_foreign_key "chartwebprem_idempotency_records", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_installed_extensions", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_mcp_action_procedures", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "account_users", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "accounts", on_delete: :cascade
+  add_foreign_key "chartwebprem_operation_receipts", "conversations", on_delete: :cascade
   add_foreign_key "chartwebprem_outage_banners", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_outbox_events", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_perf_benchmark_runs", "accounts", column: "tenant_id", on_delete: :cascade
@@ -2357,6 +2414,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
   add_foreign_key "chartwebprem_sdk_credentials", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_sdk_credentials", "chartwebprem_feature_states", column: "state_id", on_delete: :cascade
   add_foreign_key "chartwebprem_search_sync_checkpoints", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_sla_clocks", "account_users", on_delete: :cascade
+  add_foreign_key "chartwebprem_sla_clocks", "accounts", on_delete: :cascade
+  add_foreign_key "chartwebprem_sla_clocks", "chartwebprem_feature_states", column: "configuration_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_sla_clocks", "conversations", on_delete: :cascade
+  add_foreign_key "chartwebprem_sla_pauses", "chartwebprem_sla_clocks", column: "clock_id", on_delete: :cascade
   add_foreign_key "chartwebprem_social_escalations", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_sovereign_residencies", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_storage_partition_catalog", "accounts", column: "tenant_id", on_delete: :cascade

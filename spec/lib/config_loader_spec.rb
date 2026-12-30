@@ -5,10 +5,15 @@ describe ConfigLoader do
 
   describe 'execute' do
     context 'when called with default options' do
-      it 'creates installation configs' do
-        expect(InstallationConfig.count).to eq(0)
-        subject
-        expect(InstallationConfig.count).to be > 0
+      it 'creates missing defaults once and preserves existing installation settings' do
+        existing = InstallationConfig.find_or_initialize_by(name: 'INSTALLATION_NAME')
+        existing.update!(value: 'Support desk')
+        plans = InstallationConfig.where(name: 'CHATWOOT_SHOPIFY_PLANS')
+        plans.destroy_all
+
+        expect { trigger }.to change { plans.count }.from(0).to(1)
+        expect(existing.reload.value).to eq('Support desk')
+        expect { described_class.new.process }.not_to change(InstallationConfig, :count)
       end
 
       it 'creates account level feature defaults as entry on config table' do
