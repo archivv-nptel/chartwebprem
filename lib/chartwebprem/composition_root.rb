@@ -37,6 +37,10 @@ class Chartwebprem::CompositionRoot
     raise Chartwebprem::AuditSigner::InvalidKeyring
   end
 
+  def self.build_sso_scim(repo:, account:, user:)
+    Chartwebprem::Batch6::F27SsoScim.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_archive(repo:, account:, actor_id:)
     Chartwebprem::Batch4::F17StoragePartitions.new(repo: repo, account: account, actor_id: actor_id)
   end
