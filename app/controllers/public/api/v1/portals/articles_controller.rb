@@ -107,11 +107,11 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
     params.permit(:slug, :category_slug, :locale, :id, :article_slug, :preview_token)
   end
 
-  def render_article_content
+  def render_article_content(content = @article.content.to_s)
     cache = ::Chartwebprem::PublicArticleCache.new(@article)
     anonymous = !@is_internal_preview && @article.account_id == @portal.account_id && ::Chartwebprem::PublicArticleCache.anonymous?(request)
     response.headers['X-Article-Cache'] = 'bypass'
-    return cache.render unless anonymous
+    return ChatwootMarkdownRenderer.new(content).render_article unless anonymous
 
     result = cache.fetch
     response.headers['X-Article-Cache'] = result.source
