@@ -1,0 +1,20 @@
+{
+  "QUALITY_SUITE": {
+    "TITLE": "Bulk actions compatibility",
+    "HELP": "Compare a request schema with the published dashboard contract. CI runs separate load, regression and account isolation checks.",
+    "SCHEMA": "Proposed request schema",
+    "RESET": "Restore published schema",
+    "CHECK": "Check and save",
+    "RELOAD": "Refresh checks",
+    "REMOVE": "Remove check",
+    "PASS": "Compatible",
+    "BLOCK": "Incompatible",
+    "DEGRADED": "Check unavailable during degradation",
+    "BUSY": "Checking compatibility…",
+    "EMPTY": "No saved checks yet.",
+    "DENIED": "Administrator access is required.",
+    "INVALID": "Enter a valid request schema within 16 KiB.",
+    "CONFLICT": "This record changed. Refresh and try again.",
+    "FAILED": "Check unavailable. Refresh and try again."
+  }
+}

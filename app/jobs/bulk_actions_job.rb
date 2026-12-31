@@ -7,6 +7,8 @@ class BulkActionsJob < ApplicationJob
   MODEL_TYPE = ['Conversation'].freeze
 
   def perform(account:, params:, user:)
+    return unless account.active? && account.account_users.exists?(user_id: user.id)
+
     @account = account
     @user = user
     Current.user = user

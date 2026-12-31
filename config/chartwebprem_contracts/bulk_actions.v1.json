@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "required": [
+    "type",
+    "ids",
+    "fields"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "Conversation"
+      ]
+    },
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "fields": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "resolved",
+            "pending"
+          ]
+        },
+        "assignee_id": {
+          "type": "integer"
+        },
+        "team_id": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}
