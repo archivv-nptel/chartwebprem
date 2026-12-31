@@ -1,0 +1,24 @@
+{
+  "BILLING_OVERVIEW": {
+    "TITLE": "Plan and usage",
+    "REFRESH": "Refresh billing",
+    "MANAGE": "Manage subscription",
+    "UNAVAILABLE": "Billing is unavailable. Refresh to try again.",
+    "DENIED": "Administrator access is required to view billing.",
+    "CONFLICT": "Billing records could not be reconciled. Refresh or contact support.",
+    "LOADING": "Loading billing details…",
+    "PLAN": "{name} plan",
+    "PERIOD": "{from} to {until} (UTC)",
+    "UNITS": "{units} of {quota} units used",
+    "OVER": "{units} units over the included quota",
+    "INVOICES": "Recent invoices",
+    "NOTE": "Amounts are in the currency’s minor units. The adjusted total includes issued credit notes.",
+    "NO_INVOICES": "No invoices for this account.",
+    "CREDITS": "Credits {amount}",
+    "PAID": "Paid {amount}",
+    "ADJUSTED": "Adjusted total {amount} {currency}",
+    "OFFLINE": "Read-only mode. Billing changes are paused.",
+    "NO_PORTAL": "Self-service billing is unavailable for this account.",
+    "NO_USAGE": "No accepted usage in this period."
+  }
+}
