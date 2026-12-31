@@ -8,9 +8,10 @@ export async function configurationRequest({
   key,
   page = 1,
   signal,
+  pdf = false,
 }) {
   const session = Auth.getAuthData();
-  const headers = { Accept: 'application/json' };
+  const headers = { Accept: pdf ? 'application/pdf' : 'application/json' };
   if (session) {
     ['client', 'uid', 'access-token', 'token-type', 'expiry'].forEach(name => {
       if (session[name]) headers[name] = session[name];
@@ -32,5 +33,6 @@ export async function configurationRequest({
     error.status = response.status;
     throw error;
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  return pdf ? response.blob() : response.json();
 }
