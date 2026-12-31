@@ -33,10 +33,14 @@ class Api::V2::Chartwebprem::BaseController < Api::V1::Accounts::BaseController
     super
   end
 
+  def configuration_permission
+    'admin'
+  end
+
   def authorize_configuration
     ::Chartwebprem::CompositionRoot.signing_secret!
     guard = ::Chartwebprem::CompositionRoot.build_auth_guard(account: Current.account)
-    result = guard.authorize_member(headers: request.headers, membership: Current.account_user, required_permission: 'admin')
+    result = guard.authorize_member(headers: request.headers, membership: Current.account_user, required_permission: configuration_permission)
     return render json: { error: result.error_code }, status: result.status unless result.ok
 
     @principal = result.principal

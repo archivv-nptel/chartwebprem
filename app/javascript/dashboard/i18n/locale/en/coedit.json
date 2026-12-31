@@ -1,0 +1,22 @@
+{
+  "COEDIT": {
+    "NUMBER": "Conversation number",
+    "JOIN": "Join shared draft",
+    "RECONNECT": "Reconnect and merge",
+    "DRAFT": "Shared public reply draft",
+    "ONLINE": "Connected · {count} editors",
+    "CONNECTING": "Synchronizing the shared draft…",
+    "OFFLINE": "Disconnected. Edits stay in this tab until you reconnect.",
+    "SAVE": "Save recovery copy",
+    "COPY": "Review in reply box",
+    "LEAVE": "Leave shared draft",
+    "SAVED": "Recovery copy saved for this account.",
+    "CONFLICT": "A newer copy exists. Reconnect to merge before saving.",
+    "DENIED": "This conversation is unavailable or your access has changed.",
+    "UNAVAILABLE": "The collaboration service is unavailable. Retry to reconnect.",
+    "CONFIRM": "Replace the public reply text with this shared draft for review? You will still need to send it yourself.",
+    "ACCEPT": "Replace public reply text",
+    "CANCEL": "Cancel",
+    "CHANGED": "The draft changed. Review the latest version before copying."
+  }
+}
