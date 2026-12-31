@@ -1,0 +1,9 @@
+# Shared public replies
+
+Open Batch 5 → R21-F22 with a conversation display ID or join from an eligible public reply. Access requires live tenant membership and ConversationPolicy. Private notes, the existing Redis draft, RoomChannel presence and #55's send lease are independent. Review explicitly copies the merged text to ReplyBox. Sending still uses the regular delivery action.
+
+Set CHARTWEBPREM_R11_WS_URL to the trusted WSS base and CHARTWEBPREM_R11_TICKET_SECRET to a dedicated secret of at least 32 bytes. The R11 owner must configure the matching room contract. The handshake offers r11.yjs.v1 and a grant subprotocol. Redact both headers at ingress. Validate the signed grant, tenant, room, expiry, audience r11 and one-time jti. R11 must terminate unauthorized sessions and retain document updates. A 60-second admission ticket grants sync and awareness only. The client uses Yjs state vectors, standard y-protocols sync frames (0) and awareness (1). Room names use account and internal conversation IDs. Presence never authorizes sending.
+
+Save recovery copy stores an AES-GCM authenticated per-editor checkpoint in the tenant state table under recovery.R21-F22. A version conflict requires reconnect and merge. Browser edits while disconnected are volatile until saved or synchronized. Account or conversation changes destroy the session. Remove the provider secret and disconnect the room to disable collaboration. Keep the signing secret for recovery.
+
+The local TLS fixture used 25 connected editors, each issuing one edit observed by 24 peers. All 600 observations converged. p50 was 1.80 ms, p95 was 5.75 ms, p99 was 11.13 ms. This is a loopback transport measurement. Run the same test against the authorized R11 provider, including disconnect, role revocation and expired tickets, before enabling it for tenants.

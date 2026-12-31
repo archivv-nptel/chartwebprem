@@ -68,6 +68,10 @@ const EmojiIconPicker = defineAsyncComponent(
 
 export default {
   components: {
+    DraftCollaboration: defineAsyncComponent(
+      () =>
+        import('dashboard/routes/dashboard/chartwebprem/operations/R21-F22.vue')
+    ),
     ArticleSearchPopover,
     AttachmentPreview,
     AudioRecorder,
@@ -1394,6 +1398,13 @@ export default {
 
 <template>
   <ReplyBoxBanner :message="message" :is-on-private-note="isOnPrivateNote" />
+  <DraftCollaboration
+    v-if="accountId && conversationId && !isOnPrivateNote && canSendPublicReply"
+    :key="conversationId"
+    :account-id="accountId"
+    :conversation-id="conversationId"
+    @use-draft="message = $event"
+  />
   <div class="reply-box" :class="replyBoxClass">
     <ReplyTopPanel
       :mode="replyType"

@@ -83,6 +83,7 @@
     "js-cookie": "^3.0.5",
     "json-logic-js": "^2.0.5",
     "lettersanitizer": "^1.0.8",
+    "lib0": "0.2.114",
     "libphonenumber-js": "^1.11.9",
     "markdown-it": "^14.3.2",
     "markdown-it-link-attributes": "^4.0.1",
@@ -111,7 +112,9 @@
     "vuedraggable": "^4.1.0",
     "vuex": "~4.1.0",
     "vuex-router-sync": "6.0.0-rc.1",
-    "wavesurfer.js": "7.8.6"
+    "wavesurfer.js": "7.8.6",
+    "y-protocols": "1.0.6",
+    "yjs": "13.6.27"
   },
   "devDependencies": {
     "@egoist/tailwindcss-icons": "^1.9.2",
