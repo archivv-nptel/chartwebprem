@@ -1,0 +1,23 @@
+{
+  "PDF_EXPORT": {
+    "REFRESH": "Refresh",
+    "LOADING": "Loading…",
+    "DENIED": "Access denied or the requested item no longer exists.",
+    "CONFLICT": "The record changed. Refresh before trying again.",
+    "INVALID": "Check the selected values and try again.",
+    "UNAVAILABLE": "The service is unavailable. Please retry.",
+    "TITLE": "Branded PDF reports",
+    "COLOR": "Report heading colour",
+    "CREATE": "Create PDF",
+    "DUE": "Available until {date}",
+    "DOWNLOAD": "Download PDF",
+    "EMPTY": "No PDF exports yet.",
+    "READY": "Ready",
+    "QUEUED": "Waiting for renderer",
+    "EXPIRED": "Expired",
+    "TEXT": "The PDF includes conversation counts for the last seven complete UTC days.",
+    "DIGEST": "Snapshot fingerprint",
+    "CUSTOM": "Use a signed dashboard snapshot",
+    "USE": "Signed snapshot proof (optional)"
+  }
+}

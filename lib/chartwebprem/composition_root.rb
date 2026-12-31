@@ -53,6 +53,10 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch4::F16SdkGrants.new(repo: repo, tenant_id: tenant_id, actor_id: actor_id)
   end
 
+  def self.build_exports(account:, user:, repo:)
+    Chartwebprem::Batch5::F24PdfExport.new(account: account, user: user, repo: repo)
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
       tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,
