@@ -1177,7 +1177,7 @@ RSpec.describe Conversation do
       expect(conversation.waiting_since).to be_within(1.second).of(conversation_start_time)
 
       # Agent replies - this should create first response event
-      agent_reply1_time = 4.hours.ago
+      agent_reply1_time = conversation_start_time + 1.hour
       create_agent_message(conversation, created_at: agent_reply1_time)
 
       first_response_events = account.reporting_events.where(name: 'first_response', conversation_id: conversation.id)
@@ -1201,10 +1201,10 @@ RSpec.describe Conversation do
 
     it 'records the correct reply_time for subsequent messages' do
       create_customer_message(conversation, created_at: conversation_start_time)
-      create_agent_message(conversation, created_at: 4.hours.ago)
-      create_customer_message(conversation, created_at: 3.hours.ago)
+      create_agent_message(conversation, created_at: conversation_start_time + 1.hour)
+      create_customer_message(conversation, created_at: conversation_start_time + 2.hours)
 
-      create_agent_message(conversation, created_at: 2.hours.ago)
+      create_agent_message(conversation, created_at: conversation_start_time + 3.hours)
       reply_events = account.reporting_events.where(name: 'reply_time', conversation_id: conversation.id)
       expect(reply_events.count).to eq(1)
       expect(reply_events.first.value).to be_within(1.second).of(1.hour)

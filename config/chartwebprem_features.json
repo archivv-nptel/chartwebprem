@@ -309,7 +309,8 @@
     "id": "R21-F52",
     "label": "Follow-the-Sun Business-Hours SLA Clock",
     "path": "business-hours-sla-clock",
-    "alias": "follow-the-sun-holiday-shift-business-hours-sla-clock"
+    "alias": "follow-the-sun-holiday-shift-business-hours-sla-clock",
+    "operation": "business_hours_sla_clock"
   },
   {
     "id": "R21-F53",

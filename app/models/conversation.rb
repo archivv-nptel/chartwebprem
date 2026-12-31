@@ -144,6 +144,8 @@ class Conversation < ApplicationRecord
   before_create :ensure_waiting_since
   after_create :mark_contact_as_lead
 
+  # The pause ledger and the ticket transition must commit together.
+  after_update :update_business_clock, if: :saved_change_to_status?
   after_update_commit :execute_after_update_commit_callbacks
   after_create_commit :notify_conversation_creation
   after_create_commit :load_attributes_created_by_db_triggers
@@ -294,6 +296,10 @@ class Conversation < ApplicationRecord
 
   def ensure_snooze_until_reset
     self.snoozed_until = nil unless snoozed?
+  end
+
+  def update_business_clock
+    Chartwebprem::SlaClock.status_changed!(self)
   end
 
   def set_status_changed_at

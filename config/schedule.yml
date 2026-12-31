@@ -92,3 +92,8 @@ remove_orphan_conversations_job:
   cron: '0 */12 * * *'
   class: 'Internal::RemoveOrphanConversationsJob'
   queue: housekeeping
+
+refresh_chartwebprem_sla_clocks:
+  cron: '* * * * *'
+  class: 'Chartwebprem::RefreshSlaClocksJob'
+  queue: scheduled_jobs

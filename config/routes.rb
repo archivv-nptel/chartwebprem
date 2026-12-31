@@ -651,6 +651,11 @@ Rails.application.routes.draw do
         # Scope both paths to the same immutable ID. Never infer a controller from client input.
         JSON.parse(Rails.root.join('config/chartwebprem_features.json').read).each do |feature|
           feature.values_at('path', 'alias').each do |slug|
+            if feature['id'] == 'R21-F52'
+              get "#{slug}/:id/clocks/:conversation_id", to: 'business_hours_sla_clock#show',
+                                                         constraints: { id: /[a-f0-9-]{36}/, conversation_id: /[1-9]\d{0,9}/ }
+            end
+            post "#{slug}/:id/operations", to: "#{feature['operation']}#create", constraints: { id: /[a-f0-9-]{36}/ } if feature['operation']
             resources slug.tr('-', '_'), path: slug, controller: :states,
                                          only: %i[index show create update destroy], defaults: { feature_id: feature.fetch('id') } do
               member { get :stream }
