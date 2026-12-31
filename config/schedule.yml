@@ -97,3 +97,8 @@ refresh_chartwebprem_sla_clocks:
   cron: '* * * * *'
   class: 'Chartwebprem::RefreshSlaClocksJob'
   queue: scheduled_jobs
+
+recover_chartwebprem_exports_job:
+  cron: '*/5 * * * *'
+  class: 'Chartwebprem::RenderReportJob'
+  queue: scheduled_jobs
