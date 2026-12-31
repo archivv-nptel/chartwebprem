@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -859,6 +859,26 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "plan_tier"], name: "idx_cw_billing_entitlements_tenant_plan"
+  end
+
+  create_table "chartwebprem_billing_receipts", force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.string "provider_event", null: false
+    t.string "customer", null: false
+    t.string "kind", null: false
+    t.string "resource", null: false
+    t.datetime "occurred_at", null: false
+    t.bigint "units", default: 0, null: false
+    t.jsonb "details", null: false
+    t.string "signature", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["provider_event"], name: "cw_bill_event_once", unique: true
+    t.index ["tenant_id", "customer", "kind", "id"], name: "cw_bill_version"
+    t.index ["tenant_id", "customer", "kind", "occurred_at"], name: "cw_bill_window"
+    t.index ["tenant_id", "customer", "kind", "resource", "occurred_at"], name: "cw_bill_object"
+    t.check_constraint "kind::text = 'usage'::text AND units > 0 OR kind::text <> 'usage'::text AND units = 0", name: "cw_bill_units"
+    t.check_constraint "kind::text = ANY (ARRAY['subscription'::character varying, 'invoice'::character varying, 'credit'::character varying, 'usage'::character varying]::text[])", name: "cw_bill_kind"
   end
 
   create_table "chartwebprem_citation_guarded_replies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2386,6 +2406,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_083822) do
   add_foreign_key "chartwebprem_audit_chains", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_autonomous_executions", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_billing_entitlements", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_billing_receipts", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_citation_guarded_replies", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_cobrowse_sessions", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_collision_locks", "accounts", column: "tenant_id", on_delete: :cascade

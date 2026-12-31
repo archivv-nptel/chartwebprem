@@ -45,6 +45,10 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch4::F17StoragePartitions.new(repo: repo, account: account, actor_id: actor_id)
   end
 
+  def self.build_billing(repo:, account:, user:)
+    Chartwebprem::Batch4::F20BillingEntitlements.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_edge_perf(repo:, account:, user:)
     Chartwebprem::Batch5::F21EdgePerf.new(repo: repo, account: account, user: user)
   end
