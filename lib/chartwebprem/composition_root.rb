@@ -65,6 +65,19 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch5::F24PdfExport.new(account: account, user: user, repo: repo)
   end
 
+  def self.build_email_edge(repo:, account:, user:, relay: Chartwebprem::R25Relay.new(account.id))
+    Chartwebprem::Batch6::F26EmailEdge.new(repo: repo, account: account, user: user, relay: relay)
+  end
+
+  def self.delivery_owner(tenant, id, relay)
+    account = Account.find(tenant)
+    feature = Chartwebprem::Batch6::F26EmailEdge::FEATURE_ID
+    row = Chartwebprem::StateRecord.find_by!(tenant_id: tenant, feature_id: "operations.#{feature}", id: id)
+    user = account.account_users.administrator.find_by!(user_id: row.created_by).user
+    repo = Chartwebprem::Persistence::DomainRepository.new(account: account, user: user, feature: feature, signing_secret: signing_secret!)
+    build_email_edge(repo: repo, account: account, user: user, relay: relay)
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
       tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,
