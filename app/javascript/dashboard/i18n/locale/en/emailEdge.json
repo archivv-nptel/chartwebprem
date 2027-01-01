@@ -1,0 +1,22 @@
+{
+  "EMAIL_EDGE": {
+    "TITLE": "Conversation email",
+    "CONVERSATION": "Conversation number",
+    "MESSAGE": "Message to the conversation contact",
+    "SEND": "Queue email",
+    "REFRESH": "Refresh deliveries",
+    "EMPTY": "No email deliveries yet.",
+    "LOADING": "Updating deliveries…",
+    "DENIED": "You need administrator access to view email deliveries.",
+    "CONFLICT": "The delivery or conversation changed. Refresh and review its status.",
+    "INVALID": "Check the conversation number, contact email and message length.",
+    "UNAVAILABLE": "Email delivery is unavailable. Refresh the delivery list before sending again.",
+    "RECOVERY": "The request was saved. Retry this delivery when the queue is available.",
+    "QUEUED": "Queued",
+    "DELIVERED": "Delivered",
+    "DEFERRED": "Deferred",
+    "DETAILS": "Conversation #{number} · {domain} · {status}",
+    "REPLIES": "Replies received · {count}",
+    "RETRY": "Retry delivery"
+  }
+}
