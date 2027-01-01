@@ -1,0 +1,17 @@
+{
+  "RAG_CONTEXT": {
+    "TITLE": "Related knowledge",
+    "REFRESH": "Refresh articles",
+    "LOADING": "Checking article access…",
+    "EMPTY": "No published articles are available.",
+    "SEED": "Starting article",
+    "HOPS": "Maximum hops",
+    "SEARCH": "Find related articles",
+    "NONE": "No accessible related articles found.",
+    "DENIED": "Administrator access is required.",
+    "CHANGED": "Article visibility changed. Refresh the list.",
+    "FAILED": "Unable to load context. Refresh to try again.",
+    "DEGRADED": "The graph service is unavailable. Showing only related articles in this category.",
+    "CITE": "{title} · article {id} · hop {depth}"
+  }
+}
