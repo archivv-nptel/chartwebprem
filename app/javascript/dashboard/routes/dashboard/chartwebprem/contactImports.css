@@ -1,0 +1,17 @@
+body { background: #f5f7fa; color: #15283e; font: 1rem/1.5 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }
+a { color: #184c92; }
+h1, h3, p { margin: 0.5rem 0; }
+section, article, fieldset, .grid { display: grid; gap: 1rem; min-width: 0; }
+section { padding: clamp(1rem, 4vw, 2rem); border-radius: 1rem; border: 1px solid #d3dde8; background: white; }
+fieldset { padding: 0; margin: 0; border: 0; }
+article { border-top: 1px solid #d3dde8; padding-top: 1rem; }
+label { font-weight: 550; }
+input:not([type=checkbox]), select, button {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem;
+  padding: 0.65rem; font: inherit; border: 1px solid #afc0d3; border-radius: 0.5rem; background: white;
+}
+button { cursor: pointer; background: #164b83; color: white; border-color: #164b83; }
+button:disabled { background: #dce3ef; color: #43576e; cursor: default; border-color: transparent; }
+:focus-visible { outline: 3px solid #cf7403; outline-offset: 2px; }
+[role=alert] { color: #ae1f2c; }

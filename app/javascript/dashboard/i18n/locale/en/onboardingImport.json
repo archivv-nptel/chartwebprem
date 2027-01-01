@@ -1,0 +1,31 @@
+{
+  "IMPORT_FLOW": {
+    "STATUS": "{name} · {stage}",
+    "FOCUS": "Open the dedicated import page",
+    "TITLE": "Import contacts into an inbox",
+    "INBOX": "Destination inbox",
+    "NO_INBOX": "Connect a website or API inbox to import contacts.",
+    "TEMPLATE": "Source template",
+    "SAMPLE": "Try two reversible sample contacts",
+    "FILE": "Contact file (CSV or JSON, up to 128 KiB and 250 rows)",
+    "MAP": "Source field for {field}",
+    "PREVIEW": "Preview import",
+    "COUNTS": "{valid} valid rows, {errors} errors",
+    "ROW": "Row {row} is {reason}",
+    "SAVE": "Save checkpoint",
+    "RELOAD": "Refresh imports",
+    "PROGRESS": "Imported {count} of {total} contacts",
+    "BUSY": "Checking import…",
+    "EMPTY": "No imports saved.",
+    "OFFLINE": "Preview is available. Imports are paused until recovery.",
+    "DENIED": "You need administrator access.",
+    "INVALID": "Check your file size, format and column mapping.",
+    "CONFLICT": "Refresh the checkpoint. Changed or linked sample contacts cannot be removed.",
+    "FAILED": "Import unavailable. Refresh before retrying. Pause and resume a stalled import.",
+    "INTERRUPTED": "Check email and external ID conflicts and inbox access before resuming.",
+    "START": "Start or resume import",
+    "PAUSE": "Pause import",
+    "UNDO": "Remove samples and checkpoint",
+    "DISCARD": "Discard checkpoint and keep live contacts"
+  }
+}

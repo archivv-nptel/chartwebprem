@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Import contacts</title>
+    <%= vite_client_tag %>
+    <%= vite_javascript_tag 'contactImports' %>
+  </head>
+  <body>
+    <main>
+      <a href="/app/accounts/<%= params[:account_id] %>/chartwebprem/batch-4">Back to dashboard</a>
+      <h1>Contact onboarding</h1>
+      <div id="contact-imports" data-account="<%= params[:account_id] %>"></div>
+      <noscript>Enable JavaScript to preview an import.</noscript>
+    </main>
+  </body>
+</html>
