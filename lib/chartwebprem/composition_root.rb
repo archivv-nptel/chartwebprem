@@ -82,6 +82,13 @@ class Chartwebprem::CompositionRoot
     build_email_edge(repo: repo, account: account, user: user, relay: relay)
   end
 
+  def self.build_onboarding(account:, user:)
+    importer = Chartwebprem::Batch4::F19OnboardingImporter
+    repo = Chartwebprem::Persistence::DomainRepository.new(account: account, user: user, feature: importer::FEATURE_ID,
+                                                           signing_secret: signing_secret!)
+    importer.new(account: account, actor_id: user.id, repo: repo)
+  end
+
   def self.build_repository(principal:, feature_id:)
     Chartwebprem::Persistence::ActiveRecordRepository.new(
       tenant_id: principal.tenant_id, actor_id: principal.actor_id, feature_id: feature_id,

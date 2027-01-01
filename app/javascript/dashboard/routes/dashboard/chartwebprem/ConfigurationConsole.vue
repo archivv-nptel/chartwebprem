@@ -12,6 +12,7 @@ const { accountId } = useAccount();
 const { t } = useI18n();
 const { run, abort, isPending } = useAbortableRequest();
 const catalog = ref([]);
+const writing = ref(false);
 const selected = ref(0);
 const items = ref([]);
 const usage = ref(0);
@@ -84,6 +85,7 @@ const messages = {
 };
 
 async function refresh(options) {
+  writing.value = Boolean(options);
   error.value = '';
   notice.value = '';
   try {
@@ -183,7 +185,7 @@ function remove(item) {
         :label="`${entry.id} · ${entry.label}`"
         :variant="selected === index ? 'solid' : 'outline'"
         :aria-pressed="selected === index"
-        :disabled="isPending"
+        :disabled="isPending && writing"
         @click="select(index)"
       />
     </div>
@@ -198,6 +200,13 @@ function remove(item) {
     />
     <template v-if="feature">
       <h2 class="my-3 text-lg font-medium">{{ feature.label }}</h2>
+      <a
+        v-if="feature.id === 'R21-F19'"
+        class="underline"
+        :href="'/app/accounts/' + accountId + '/chartwebprem/contact-imports'"
+      >
+        <span>{{ t('IMPORT_FLOW.FOCUS') }}</span>
+      </a>
       <component
         :is="operationPanel"
         v-if="operationPanel"

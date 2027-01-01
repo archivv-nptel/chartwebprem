@@ -102,3 +102,8 @@ recover_chartwebprem_exports_job:
   cron: '*/5 * * * *'
   class: 'Chartwebprem::RenderReportJob'
   queue: scheduled_jobs
+
+recover_chartwebprem_imports_job:
+  cron: '*/2 * * * *'
+  class: 'Chartwebprem::RecoverImportsJob'
+  queue: scheduled_jobs

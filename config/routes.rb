@@ -21,6 +21,8 @@ Rails.application.routes.draw do
     get '/captain/toolsets/install', to: redirect(status: 302) { |_params, request|
       "/app/captain/toolsets/install?#{request.params.slice(:source).to_query}"
     }
+    get '/app/accounts/:account_id/chartwebprem/contact-imports', to: 'chartwebprem_imports#show',
+                                                                  constraints: { account_id: /[1-9]\d{0,9}/ }
     get '/app/*params', to: 'dashboard#index'
     get '/app/accounts/:account_id/settings/inboxes/new/twitter', to: 'dashboard#index', as: 'app_new_twitter_inbox'
     get '/app/accounts/:account_id/settings/inboxes/new/microsoft', to: 'dashboard#index', as: 'app_new_microsoft_inbox'

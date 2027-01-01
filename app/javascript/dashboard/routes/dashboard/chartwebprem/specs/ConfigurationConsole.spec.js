@@ -64,6 +64,55 @@ describe('ConfigurationConsole', () => {
     vi.resetAllMocks();
   });
 
+  it('opens the importer during a slow initial read and ignores the stale response', async () => {
+    let finish;
+    send.mockResolvedValueOnce(reply(catalog)).mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    wrapper = mount(ConfigurationConsole, { props: { batch: 4 } });
+    await flushPromises();
+    const signal = send.mock.calls[1][1].signal;
+    const button = wrapper
+      .findAll('button')
+      .find(b => b.text().includes('R21-F19'));
+    expect(button.element.disabled).toBe(false);
+    send.mockResolvedValueOnce(reply({ items: [], usage: 0 }));
+    send.mockResolvedValue(reply({ items: [], inboxes: [], templates: {} }));
+    await button.trigger('click');
+    await flushPromises();
+    expect(signal.aborted).toBe(true);
+    expect(wrapper.get('a[href$="/contact-imports"]').attributes('href')).toBe(
+      '/app/accounts/9/chartwebprem/contact-imports'
+    );
+    finish(reply({ items: [row], usage: 1 }));
+    await flushPromises();
+    expect(wrapper.text()).not.toContain(row.entity_key);
+  });
+
+  it('keeps feature switching locked during a pending write', async () => {
+    await open();
+    await wrapper.get('input').setValue(row.entity_key);
+    await wrapper.get('textarea').setValue(JSON.stringify(row.payload));
+    let finish;
+    send.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    await submit();
+    const button = wrapper
+      .findAll('button')
+      .find(b => b.text().includes('R21-F77'));
+    expect(button.element.disabled).toBe(true);
+    finish(reply({}, 409));
+    await flushPromises();
+    expect(button.element.disabled).toBe(false);
+  });
+
   it('loads only the requested batch with dashboard credentials and account scope', async () => {
     await open();
     expect(wrapper.text()).toContain('Feature 80');
