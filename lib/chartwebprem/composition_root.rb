@@ -62,6 +62,11 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch4::F20BillingEntitlements.new(repo: repo, account: account, user: user)
   end
 
+  def self.build_ocr(account:, user:, repo:)
+    pipeline = Chartwebprem::OcrPipeline.new(account.id)
+    Chartwebprem::Batch6::F30NeuralOcr.new(account: account, user: user, repo: repo, pipeline: pipeline, secret: signing_secret!)
+  end
+
   def self.build_lightrag(account:, user:, repo:)
     Chartwebprem::R42Context.new(account: account, user: user, repo: repo)
   end

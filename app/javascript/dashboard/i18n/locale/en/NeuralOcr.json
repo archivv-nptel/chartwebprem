@@ -1,0 +1,19 @@
+{
+  "OCR_PANEL": {
+    "BUSY": "Working…",
+    "REFRESH": "Refresh",
+    "FAILED": "Check the request and retry. The service may be unavailable.",
+    "STALE": "This item changed. Refresh before retrying.",
+    "DENIED": "Access denied or item unavailable.",
+    "TITLE": "Read an attachment",
+    "ID": "Ticket attachment ID",
+    "SUBMIT": "Scan and extract",
+    "EMPTY": "No extractions yet.",
+    "OPEN": "Read result",
+    "REMOVE": "Remove result",
+    "CONFIRM": "Delete this extraction?",
+    "CANCEL": "Cancel",
+    "CONFIDENCE": "Confidence",
+    "PAGE": "Page"
+  }
+}
