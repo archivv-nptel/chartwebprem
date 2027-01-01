@@ -78,6 +78,11 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch5::F24PdfExport.new(account: account, user: user, repo: repo)
   end
 
+  def self.build_voice(repo:, account:, user:)
+    provider = Chartwebprem::VoiceProvider.new(account.id)
+    Chartwebprem::Batch6::F29VoiceTts.new(repo: repo, account: account, user: user, provider: provider, secret: signing_secret!)
+  end
+
   def self.build_email_edge(repo:, account:, user:, relay: Chartwebprem::R25Relay.new(account.id))
     Chartwebprem::Batch6::F26EmailEdge.new(repo: repo, account: account, user: user, relay: relay)
   end
