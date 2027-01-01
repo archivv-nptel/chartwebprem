@@ -37,6 +37,15 @@ class Chartwebprem::CompositionRoot
     raise Chartwebprem::AuditSigner::InvalidKeyring
   end
 
+  def self.build_vault(account:, membership:)
+    raise Pundit::NotAuthorizedError unless membership&.account_id == account.id && membership.administrator?
+
+    vault = Chartwebprem::Batch4::F18E2eeVault
+    repo = Chartwebprem::Persistence::DomainRepository.new(account: account, user: membership.user, feature: vault::FEATURE_ID,
+                                                           signing_secret: signing_secret!)
+    vault.new(account: account, membership: membership, repo: repo)
+  end
+
   def self.build_sso_scim(repo:, account:, user:)
     Chartwebprem::Batch6::F27SsoScim.new(repo: repo, account: account, user: user)
   end

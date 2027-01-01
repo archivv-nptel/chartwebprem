@@ -1266,6 +1266,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
     t.index ["tenant_id", "feature_id"], name: "idx_cw_usage_tenant_feature"
   end
 
+  create_table "chartwebprem_vault_identities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.uuid "vault_id", null: false
+    t.bigint "key_version", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "vault_id"], name: "cw_vault_identity", unique: true
+    t.check_constraint "key_version > 0", name: "cw_vault_epoch_positive"
+  end
+
   create_table "chartwebprem_whatsapp_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "tenant_id", null: false
     t.string "phone_e164", null: false
@@ -2359,6 +2369,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
   add_foreign_key "campaign_recipients", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "inboxes", on_delete: :cascade
+  add_foreign_key "chartwebprem_vault_identities", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "conversation_monitor_daily_usages", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitor_evaluations", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitor_evaluations", "conversation_monitors", column: "monitor_id", on_delete: :cascade

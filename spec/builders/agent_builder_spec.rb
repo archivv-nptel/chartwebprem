@@ -22,6 +22,12 @@ RSpec.describe AgentBuilder, type: :model do
     }
   end
 
+  def invitations
+    enqueued_jobs.select do |job|
+      job[:job] == ActionMailer::MailDeliveryJob && job[:args].first(3) == %w[Devise::Mailer confirmation_instructions deliver_now]
+    end
+  end
+
   describe '#perform' do
     it 'locks the account while checking and creating the agent' do
       expect(account).to receive(:with_lock).and_call_original
@@ -47,7 +53,13 @@ RSpec.describe AgentBuilder, type: :model do
       it 'reserves email capacity and enqueues the invitation' do
         allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
 
-        expect { agent_builder.perform }.to have_enqueued_mail(Devise::Mailer, :confirmation_instructions)
+        invited_user = agent_builder.perform
+
+        expect(invitations.size).to eq(1)
+        delivery = ActiveJob::Arguments.deserialize(invitations.first.fetch(:args)).last
+        recipient, token = delivery.fetch(:args)
+        expect(recipient).to eq(invited_user)
+        expect(token).to be_present
         expect(account.emails_sent_today).to eq(1)
       end
 
@@ -83,7 +95,9 @@ RSpec.describe AgentBuilder, type: :model do
       it 'does not consume email capacity or enqueue another invitation' do
         clear_enqueued_jobs
 
-        expect { agent_builder.perform }.not_to have_enqueued_mail(Devise::Mailer, :confirmation_instructions)
+        agent_builder.perform
+
+        expect(invitations).to be_empty
         expect(account.emails_sent_today).to eq(0)
       end
     end
