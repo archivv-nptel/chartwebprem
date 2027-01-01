@@ -1,0 +1,21 @@
+{
+  "SEALED_VAULT": {
+    "TITLE": "Encrypted vault",
+    "EXPLAIN": "Seal your data in the R08 client first. Only upload a signed package. Decryption stays on your device.",
+    "FILE": "Signed R08 package",
+    "SAVE": "Store sealed package",
+    "EXPORT": "Download sealed package",
+    "ROTATE": "Replace with next epoch",
+    "ERASE": "Erase package",
+    "CONFIRM": "Permanently erase this package",
+    "CANCEL": "Cancel",
+    "EMPTY": "No sealed packages.",
+    "REFRESH": "Refresh vault",
+    "EPOCH": "Key epoch {epoch} · Version {version}",
+    "PENDING": "Verifying vault access…",
+    "INVALID": "Use a valid R08 export with an up-to-date attestation.",
+    "DENIED": "Your access does not permit this operation.",
+    "CONFLICT": "The vault changed. Refresh and verify the current version in R08.",
+    "UNAVAILABLE": "Vault unavailable. Access is locked. Retry after service recovery."
+  }
+}
