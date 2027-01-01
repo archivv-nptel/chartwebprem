@@ -1,0 +1,9 @@
+# Embedded analytics (R21-F23)
+
+An authenticated administrator opens Batch 5 → R21-F23. The R37 widget and the PDF adapter use the same signed tenant snapshot. The local summary groups conversations created during complete UTC days by current status. It contains no contact information or message text. Schedule daily, weekly or monthly refreshes for 1, 7 or 30 days of data. The scheduled_jobs queue refreshes due snapshots and revokes schedules after a role change. Each refresh rechecks membership and locks the due row. Re-running a sweep does not advance a future schedule.
+
+Configure CHARTWEBPREM_R37_URL as a dedicated trusted cross-origin HTTPS widget endpoint without credentials, query or fragment. Configure CHARTWEBPREM_R37_PRIVATE_KEY as an RSA private PEM of at least 2048 bits and CHARTWEBPREM_R37_KEY_ID as the corresponding verifier key ID. The private key stays on the server. Keep the origin isolated from the host app. The embedded page must accept a postMessage from the configured host origin, enforce RS256, issuer r21, audience r37, tenant, scope, membership, unique jti and 60-second expiry. Recheck membership on access. Disable provider caching. No token is written to URLs, persisted browser storage or the database.
+
+The adapter supports /api/v2/chartwebprem/embedded-analytics/reports and the roadmap alias r37-embedded-analytics-executive-dashboards. GET returns a short-lived signed snapshot and the caller's schedules. POST /embed accepts only a proof and schema_version 1. POST to the collection requires cadence, schema_version and an idempotency key. DELETE requires the current expected_version. The dashboard destroys the frame on account change, hidden page, expiry or unmount.
+
+Removing the R37 secret blocks new token minting while retaining local reports. Revoke the provider key before rollback. Verify delivery, expired tokens, role changes and p95 below 250 ms on the actual R37 widget in staging.

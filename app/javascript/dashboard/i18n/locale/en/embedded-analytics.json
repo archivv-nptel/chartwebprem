@@ -1,0 +1,27 @@
+{
+  "ANALYTICS": {
+    "REFRESH": "Refresh",
+    "LOADING": "Loading…",
+    "DENIED": "Access denied or the requested item no longer exists.",
+    "CONFLICT": "The record changed. Refresh before trying again.",
+    "INVALID": "Check the selected values and try again.",
+    "UNAVAILABLE": "The service is unavailable. Please retry.",
+    "TITLE": "Conversation reports",
+    "OPEN": "Open embedded dashboard",
+    "CLOSE": "Close dashboard",
+    "FRAME": "Analytics dashboard",
+    "INTERVAL": "Refresh schedule",
+    "DAILY": "Daily",
+    "WEEKLY": "Weekly",
+    "MONTHLY": "Monthly",
+    "CREATE": "Schedule report",
+    "CANCEL": "Remove schedule",
+    "EMPTY": "No reports scheduled.",
+    "TOTAL": "Conversations created in the last seven complete UTC days",
+    "SCHEDULED": "{cadence} · next refresh {date}",
+    "EXPIRED": "The session expired. Open the dashboard again.",
+    "SNAPSHOT": "Snapshot fingerprint",
+    "REPORT": "View saved snapshot",
+    "PROOF": "Signed snapshot proof for the PDF export"
+  }
+}
