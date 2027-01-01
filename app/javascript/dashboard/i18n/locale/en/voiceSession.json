@@ -1,0 +1,22 @@
+{
+  "VOICE_SESSION": {
+    "TITLE": "Voice sessions",
+    "LANGUAGE": "Language",
+    "TEXT": "Text to read aloud",
+    "SAVE": "Save session",
+    "DENIED": "Administrator access is required.",
+    "CONFLICT": "The session changed. Reload before trying again.",
+    "INVALID": "Check the text, command file or confirmation time and try again.",
+    "UNAVAILABLE": "Voice service unavailable. Read the text or try again.",
+    "WAIT": "Working…",
+    "RELOAD": "Reload sessions",
+    "STOP": "Stop playback",
+    "EMPTY": "No saved voice sessions.",
+    "PLAY": "Play audio",
+    "DELETE": "Delete session",
+    "COMMAND": "Upload a short Opus voice command in Ogg or WebM, up to 180 KB. Review it before applying.",
+    "CONFIRM": "Apply “{action}” to this session?",
+    "APPLY": "Confirm",
+    "CANCEL": "Cancel"
+  }
+}

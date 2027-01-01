@@ -9,9 +9,11 @@ export async function configurationRequest({
   page = 1,
   signal,
   pdf = false,
+  audioStream = false,
 }) {
   const session = Auth.getAuthData();
   const headers = { Accept: pdf ? 'application/pdf' : 'application/json' };
+  if (audioStream) headers.Accept = 'application/x-ndjson';
   if (session) {
     ['client', 'uid', 'access-token', 'token-type', 'expiry'].forEach(name => {
       if (session[name]) headers[name] = session[name];
@@ -34,5 +36,6 @@ export async function configurationRequest({
     throw error;
   }
   if (response.status === 204) return null;
+  if (audioStream) return response.body;
   return pdf ? response.blob() : response.json();
 }
