@@ -1,0 +1,9 @@
+# Controlled rollouts (R21-F25)
+
+Open Batch 5 → R21-F25 as a tenant administrator. Paste the signed R16 JSON envelope and apply it. Use either feature-flags or r16-feature-flags-controlled-rollout-sdk under /api/v2/chartwebprem, followed by /rollouts. POST with schema_version 1 and a stable Idempotency-Key. The GET list and individual read return the authenticated actor's decision. The browser cannot choose a subject or tenant through the request body.
+
+A dedicated CHARTWEBPREM_R16_SECRET of 32 bytes or more verifies the lowercase hex HMAC-SHA256 of the JSON array [contract, tenant_id, environment, flag, revision, basis_points, variant, expires]. Use contracts.telemetry.otel.v1, integer tenant and revision, production, staging or development, weights from 0 to 10000, and expiry in UTC epoch seconds within 30 days. Keep the signing secret with R16 and in deployment secret storage. The signature and secret are excluded from the stored payload and response.
+
+The stable MurmurHash3 x86 seed-zero input is the JSON array [tenant_id, environment, flag, actor_id]. The bucket is the unsigned result modulo 10000. Revision changes do not reshuffle a subject. Expiry and degradation select control. A manual emergency disable writes a versioned PostgreSQL decision that remains disabled across further revisions and does not need the provider. New worker reads see the committed decision. The dashboard refreshes on focus and cross-tab notification. Use a new approved flag after a permanent disable. F66 owns exposure analysis.
+
+The standalone local evaluator measured 0.0072 ms p95 across 10000 calls. This excludes database and wire latency. Before rollout, compare R16 assignment vectors and signed envelopes and exercise a staging outage with two workers. Removing the secret blocks new provider imports. Disable existing flags before rollback.

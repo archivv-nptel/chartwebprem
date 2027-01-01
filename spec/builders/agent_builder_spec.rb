@@ -53,14 +53,20 @@ RSpec.describe AgentBuilder, type: :model do
       it 'reserves email capacity and enqueues the invitation' do
         allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
 
+        # Mailer parameters serialize Current.account as a GlobalID. Bind it to
+        # this example, even if a previous transaction left stale request state.
+        Current.account = account
         invited_user = agent_builder.perform
 
         expect(invitations.size).to eq(1)
         delivery = ActiveJob::Arguments.deserialize(invitations.first.fetch(:args)).last
+        expect(delivery.fetch(:params).fetch(:account)).to eq(account)
         recipient, token = delivery.fetch(:args)
         expect(recipient).to eq(invited_user)
         expect(token).to be_present
         expect(account.emails_sent_today).to eq(1)
+      ensure
+        Current.reset
       end
 
       context 'when the account email limit is exhausted' do
