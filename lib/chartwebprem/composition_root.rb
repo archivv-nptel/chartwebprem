@@ -37,6 +37,10 @@ class Chartwebprem::CompositionRoot
     raise Chartwebprem::AuditSigner::InvalidKeyring
   end
 
+  def self.build_sovereign(repo:, account:, user:)
+    Chartwebprem::Batch7::F31SovereignBundle.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_vault(account:, membership:)
     raise Pundit::NotAuthorizedError unless membership&.account_id == account.id && membership.administrator?
 
