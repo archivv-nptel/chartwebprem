@@ -1,6 +1,7 @@
 /* global axios */
 
 import Cookies from 'js-cookie';
+import { purgeOfflineReplies } from '../routes/dashboard/chartwebprem/offlineQueue';
 import endPoints from './endPoints';
 import {
   clearCookiesOnLogout,
@@ -13,6 +14,8 @@ export default {
     return axios.get(urlData.url);
   },
   logout() {
+    window.dispatchEvent(new Event('chartwebprem-logout'));
+    purgeOfflineReplies();
     const urlData = endPoints('logout');
     const fetchPromise = new Promise((resolve, reject) => {
       axios
