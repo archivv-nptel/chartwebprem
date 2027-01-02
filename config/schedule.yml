@@ -108,6 +108,11 @@ recover_chartwebprem_imports_job:
   class: 'Chartwebprem::RecoverImportsJob'
   queue: scheduled_jobs
 
+chartwebprem_recover_sla_alerts:
+  cron: '* * * * *'
+  class: 'Chartwebprem::BreachWatchJob'
+  queue: scheduled_jobs
+
 refresh_chartwebprem_reports_job:
   cron: '*/5 * * * *'
   class: 'Chartwebprem::RefreshReportsJob'

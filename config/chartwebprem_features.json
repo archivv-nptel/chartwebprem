@@ -322,7 +322,8 @@
     "id": "R21-F54",
     "label": "Predictive SLA Breach & Auto-Swarm",
     "path": "predictive-sla-swarm",
-    "alias": "predictive-sla-breach-auto-swarm-escalation"
+    "alias": "predictive-sla-breach-auto-swarm-escalation",
+    "operation": "predictive_sla_swarm"
   },
   {
     "id": "R21-F55",

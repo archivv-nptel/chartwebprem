@@ -39,6 +39,10 @@
     "CLOCK_REFRESH": "Refresh clock",
     "CLOCK_UPDATED": "Last measured",
     "CLOCK_DUE": "Deadline",
-    "CLOCK_STATUS": "Clock state"
+    "CLOCK_STATUS": "Clock state",
+    "ALERTS": "Upcoming SLA deadlines",
+    "NO_ALERTS": "No active alerts for this policy.",
+    "ACKNOWLEDGE": "Acknowledge",
+    "REFRESH_ALERTS": "Refresh alerts"
   }
 }
