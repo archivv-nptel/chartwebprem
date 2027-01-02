@@ -121,6 +121,15 @@ describe('#ConversationAPI', () => {
       );
     });
 
+    it('claims a conversation reply without sharing the draft', () => {
+      conversationAPI.claimReplyLock(12);
+      expect(axiosMock.post).toHaveBeenCalledWith(
+        '/api/v1/conversations/12/reply_lock',
+        null,
+        { timeout: 5000 }
+      );
+    });
+
     it('#toggleTyping', () => {
       conversationAPI.toggleTyping({
         conversationId: 12,

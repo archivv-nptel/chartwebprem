@@ -333,3 +333,7 @@
   display_name: Sort conversations by last message
   enabled: true
   column: feature_flags_ext_1
+- name: conversation_reply_lock
+  display_name: Conversation reply lock
+  enabled: false
+  column: feature_flags_ext_1

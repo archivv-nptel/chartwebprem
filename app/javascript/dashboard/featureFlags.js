@@ -24,6 +24,7 @@ export const FEATURE_FLAGS = {
   HELP_CENTER: 'help_center',
   REPORTS: 'reports',
   CONVERSATION_MONITORS: 'conversation_monitors',
+  CONVERSATION_REPLY_LOCK: 'conversation_reply_lock',
   TEAM_MANAGEMENT: 'team_management',
   VOICE_RECORDER: 'voice_recorder',
   AUDIT_LOGS: 'audit_logs',

@@ -398,6 +398,9 @@ en:
     attachment: 'Attachment'
     no_content: 'No content'
   conversations:
+    reply_lock:
+      conflict: 'Another agent is replying. Check the conversation before sending your reply.'
+      unavailable: 'Could not check if another agent is replying. Please try again.'
     captain:
       handoff: 'Transferring to another agent for further assistance.'
     messages:

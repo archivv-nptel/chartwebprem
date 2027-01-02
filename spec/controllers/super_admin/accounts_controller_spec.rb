@@ -96,6 +96,13 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(completion_select.css('option').pluck('value')).to eq([''] + Llm::Models.models_for('conversation_completion'))
       end
 
+      it 'lists reply collision protection on the account features form', if: ChatwootApp.enterprise? do
+        sign_in(super_admin, scope: :super_admin)
+        get "/super_admin/accounts/#{account.id}/edit"
+
+        expect(response.body).to include('enabled_features[feature_conversation_reply_lock]')
+      end
+
       it 'leaves Calls on mobile out of the feature list', if: ChatwootApp.enterprise? do
         sign_in(super_admin, scope: :super_admin)
 
@@ -124,6 +131,19 @@ RSpec.describe 'Super Admin accounts API', type: :request do
 
   describe 'PATCH /super_admin/accounts/{account_id}' do
     context 'when it is an authenticated user' do
+      it 'lets a super admin opt an account into reply collision protection' do
+        sign_in(super_admin, scope: :super_admin)
+        expect(account.feature_enabled?('conversation_reply_lock')).to be(false)
+
+        patch "/super_admin/accounts/#{account.id}",
+              params: {
+                account: { name: account.name, locale: account.locale, status: account.status },
+                enabled_features: { feature_conversation_reply_lock: true }
+              }
+
+        expect(account.reload.feature_enabled?('conversation_reply_lock')).to be(true)
+      end
+
       it 'updates Captain model overrides without changing unrelated settings' do
         account.update!(
           captain_models: { 'editor' => 'gpt-5.1' },

@@ -1,6 +1,8 @@
 /* global axios */
 import ApiClient from '../ApiClient';
 
+const REPLY_LOCK_TIMEOUT_MS = 5000;
+
 class ConversationApi extends ApiClient {
   constructor() {
     super('conversations', { accountScoped: true });
@@ -86,6 +88,12 @@ class ConversationApi extends ApiClient {
 
   markMessagesUnread({ id }) {
     return axios.post(`${this.url}/${id}/unread`);
+  }
+
+  claimReplyLock(conversationId) {
+    return axios.post(`${this.url}/${conversationId}/reply_lock`, null, {
+      timeout: REPLY_LOCK_TIMEOUT_MS,
+    });
   }
 
   toggleTyping({ conversationId, status, isPrivate }) {

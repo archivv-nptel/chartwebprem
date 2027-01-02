@@ -3,6 +3,8 @@ import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/cons
 import { nextTick } from 'vue';
 import { createStore } from 'vuex';
 import ReplyBox from '../ReplyBox.vue';
+import ConversationApi from 'dashboard/api/inbox/conversation';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import WhatsappTemplates from '../WhatsappTemplates/Modal.vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -46,6 +48,7 @@ const buildStore = ({
   uiSettings = {},
   signature = '',
   lastEmail = null,
+  replyLockEnabled = false,
 }) =>
   createStore({
     state: {
@@ -87,7 +90,8 @@ const buildStore = ({
       'contacts/getContact': () => () => ({}),
       'draftMessages/get': s => key => s.drafts[key] || '',
       'draftMessages/getReplyEditorMode': s => s.replyEditorMode,
-      'accounts/isFeatureEnabledonAccount': () => () => false,
+      'accounts/isFeatureEnabledonAccount': () => (_, flag) =>
+        replyLockEnabled && flag === FEATURE_FLAGS.CONVERSATION_REPLY_LOCK,
       'accounts/getAccount': () => () => ({}),
       'portals/allPortals': () => [],
       'integrations/getUIFlags': () => ({ isFetching: false }),
@@ -104,6 +108,7 @@ const mountWith = ({
   uiSettings,
   signature,
   lastEmail,
+  replyLockEnabled,
 }) => {
   const store = buildStore({
     inbox,
@@ -115,6 +120,7 @@ const mountWith = ({
     uiSettings,
     signature,
     lastEmail,
+    replyLockEnabled,
   });
   const wrapper = shallowMount(ReplyBox, {
     global: {
@@ -457,6 +463,202 @@ describe('ReplyBox', () => {
       expect(store.getters['draftMessages/getReplyEditorMode']).toBe(
         REPLY_EDITOR_MODES.NOTE
       );
+    });
+  });
+
+  describe('reply collision protection', () => {
+    const inbox = { channel_type: 'Channel::WebWidget' };
+    let wrapper;
+    let store;
+    let claim;
+    let send;
+
+    const open = (replyLockEnabled = true) => {
+      ({ wrapper, store } = mountWith({ inbox, replyLockEnabled }));
+      send = vi.spyOn(wrapper.vm, 'sendMessage').mockResolvedValue();
+    };
+
+    const edit = value =>
+      wrapper
+        .findComponent({ name: 'WootMessageEditor' })
+        .vm.$emit('update:modelValue', value);
+
+    beforeEach(() => {
+      claim = vi.spyOn(ConversationApi, 'claimReplyLock').mockResolvedValue();
+    });
+
+    afterEach(() => {
+      wrapper.unmount();
+      vi.restoreAllMocks();
+    });
+
+    it('makes no lock requests when the account has the feature disabled', async () => {
+      open(false);
+      wrapper.vm.onFocus();
+      edit('Hello');
+      await nextTick();
+      await wrapper.vm.confirmOnSendReply();
+
+      expect(claim).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('renews while editing at most once per five seconds and ignores restored drafts', async () => {
+      open();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(10000);
+      wrapper.vm.onFocus();
+      wrapper.vm.message = 'Restored';
+      await nextTick();
+      expect(claim).not.toHaveBeenCalled();
+
+      edit('New text');
+      await flushPromises();
+      expect(claim).toHaveBeenCalledWith(1);
+      clock.mockReturnValue(14999);
+      edit('New text still editing');
+      await flushPromises();
+      expect(claim).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(15000);
+      edit('New text still editing more');
+      await flushPromises();
+      expect(claim).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a blocked draft, lets the agent recheck and waits for an explicit send', async () => {
+      open();
+      claim.mockRejectedValueOnce({ response: { status: 409 } });
+      wrapper.vm.message = 'Keep this draft';
+      await nextTick();
+      await wrapper.vm.confirmOnSendReply();
+      await nextTick();
+
+      expect(wrapper.vm.message).toBe('Keep this draft');
+      expect(bottomPanel(wrapper).isSendDisabled).toBe(true);
+      expect(wrapper.vm.replyLockWarning).toBe('conflict');
+      const banner = wrapper.findComponent({ name: 'Banner' });
+      banner.vm.$emit('action');
+      await flushPromises();
+      expect(bottomPanel(wrapper).isSendDisabled).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+
+      await wrapper.vm.confirmOnSendReply();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.message).toBe('');
+    });
+
+    it('uses a single pending claim for typing and repeated send clicks', async () => {
+      open();
+      let grant;
+      claim.mockReturnValueOnce(
+        new Promise(resolve => {
+          grant = resolve;
+        })
+      );
+      wrapper.vm.onFocus();
+      edit('Once only');
+      await nextTick();
+
+      const first = wrapper.vm.confirmOnSendReply();
+      await wrapper.vm.confirmOnSendReply();
+      expect(claim).toHaveBeenCalledTimes(1);
+      expect(send).not.toHaveBeenCalled();
+      grant();
+      await first;
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('allows a private note during a conflict and keeps the public draft', async () => {
+      open();
+      claim.mockRejectedValueOnce({ response: { status: 409 } });
+      wrapper.vm.onFocus();
+      edit('Public draft');
+      await flushPromises();
+
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      edit('Private note');
+      await nextTick();
+      await wrapper.vm.confirmOnSendReply();
+      expect(send.mock.calls[0][0]).toMatchObject({
+        private: true,
+        message: 'Private note',
+      });
+      expect(claim).toHaveBeenCalledTimes(1);
+      expect(store.getters['draftMessages/get']('draft-1-REPLY')).toBe(
+        'Public draft'
+      );
+    });
+
+    it('ignores a late grant when the conversation changes', async () => {
+      open();
+      let grant;
+      claim.mockReturnValueOnce(
+        new Promise(resolve => {
+          grant = resolve;
+        })
+      );
+      wrapper.vm.message = 'Old chat';
+      const sending = wrapper.vm.confirmOnSendReply();
+      store.commit('selectChat', { ...REPLIABLE, id: 2 });
+      await nextTick();
+      wrapper.vm.message = 'New chat';
+      grant();
+      await sending;
+
+      expect(send).not.toHaveBeenCalled();
+      expect(wrapper.vm.message).toBe('New chat');
+      expect(wrapper.vm.checkingReplyLock).toBe(false);
+    });
+
+    it('keeps attachment-only replies intact when another agent owns the lock', async () => {
+      open();
+      claim.mockRejectedValueOnce({ response: { status: 409 } });
+      const file = new File(['sample'], 'report.txt');
+      wrapper.vm.attachedFiles = [{ resource: { file } }];
+      await wrapper.vm.confirmOnSendReply();
+
+      expect(claim).toHaveBeenCalledWith(1);
+      expect(send).not.toHaveBeenCalled();
+      expect(wrapper.vm.attachedFiles).toHaveLength(1);
+    });
+
+    it('leaves a new draft alone when a previous send finishes', async () => {
+      open();
+      send.mockRestore();
+      const remove = vi.spyOn(wrapper.vm, 'removeFromDraft');
+      vi.spyOn(store, 'dispatch').mockResolvedValue();
+      vi.spyOn(wrapper.vm, 'sendMessageAnalyticsData').mockImplementation(
+        () => {}
+      );
+      const sending = wrapper.vm.sendMessage({
+        conversationId: 1,
+        private: false,
+      });
+      wrapper.vm.message = 'Next reply';
+      await sending;
+      expect(remove).not.toHaveBeenCalled();
+      expect(wrapper.vm.message).toBe('Next reply');
+    });
+
+    it('leaves edits made while checking the lock unsent', async () => {
+      open();
+      wrapper.vm.message = 'Before';
+      const sending = wrapper.vm.confirmOnSendReply();
+      wrapper.vm.message = 'After';
+      await sending;
+      expect(send).not.toHaveBeenCalled();
+      expect(wrapper.vm.message).toBe('After');
+    });
+
+    it('keeps the draft and distinguishes a connection failure from a collision', async () => {
+      open();
+      claim.mockRejectedValueOnce(new Error('offline'));
+      wrapper.vm.message = 'Try later';
+      await wrapper.vm.confirmOnSendReply();
+
+      expect(send).not.toHaveBeenCalled();
+      expect(wrapper.vm.replyLockWarning).toBe('unavailable');
+      expect(wrapper.vm.message).toBe('Try later');
     });
   });
 

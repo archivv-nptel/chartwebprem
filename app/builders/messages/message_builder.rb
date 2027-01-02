@@ -21,6 +21,10 @@ class Messages::MessageBuilder
     @items = content_attributes&.dig(:items)
   end
 
+  def public_reply?
+    !@private && %w[outgoing template].include?(Message.type_for_attribute('message_type').cast(@message_type))
+  end
+
   def perform
     @message = @conversation.messages.build(message_params)
     process_attachments

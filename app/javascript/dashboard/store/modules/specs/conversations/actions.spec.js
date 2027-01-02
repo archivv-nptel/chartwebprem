@@ -63,6 +63,31 @@ describe('#hasMessageFailedWithExternalError', () => {
 });
 
 describe('#actions', () => {
+  it('reports a rejected reply to the composer and keeps the failed message retryable', async () => {
+    const error = {
+      response: { status: 409, data: { error: 'Another agent is replying' } },
+    };
+    axios.mockRejectedValueOnce(error);
+    const send = (_, message) =>
+      actions.sendMessageWithData({ commit }, message);
+
+    await expect(
+      actions.createPendingMessageAndSend(
+        { dispatch: send },
+        { conversationId: 42, message: 'Keep this reply' }
+      )
+    ).rejects.toBe(error);
+    expect(commit).toHaveBeenLastCalledWith(
+      types.ADD_MESSAGE,
+      expect.objectContaining({
+        conversation_id: 42,
+        content: 'Keep this reply',
+        status: 'failed',
+        meta: { error: 'Another agent is replying' },
+      })
+    );
+  });
+
   describe('conversation history loading', () => {
     let store;
     let conversationA;

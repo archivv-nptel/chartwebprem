@@ -2,6 +2,7 @@
 import { defineAsyncComponent, getCurrentInstance, useTemplateRef } from 'vue';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
+import { useReplyLock } from 'dashboard/composables/useReplyLock';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useTrack } from 'dashboard/composables';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
@@ -15,6 +16,7 @@ import CopilotReplyBottomPanel from 'dashboard/components/widgets/WootWriter/Cop
 import ArticleSearchPopover from 'dashboard/routes/dashboard/helpcenter/components/ArticleSearch/SearchPopover.vue';
 import CopilotEditorSection from './CopilotEditorSection.vue';
 import MessageSignatureMissingAlert from './MessageSignatureMissingAlert.vue';
+import Banner from 'dashboard/components-next/banner/Banner.vue';
 import ReplyBoxBanner from './ReplyBoxBanner.vue';
 import QuotedEmailPreview from './QuotedEmailPreview.vue';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
@@ -75,6 +77,7 @@ export default {
     ArticleSearchPopover,
     AttachmentPreview,
     AudioRecorder,
+    Banner,
     ReplyBoxBanner,
     EmojiIconPicker,
     MessageSignatureMissingAlert,
@@ -165,6 +168,7 @@ export default {
       copilot,
       shortcutKey,
       macroExecution,
+      ...useReplyLock(),
     };
   },
   data() {
@@ -213,6 +217,17 @@ export default {
       accountId: 'getCurrentAccountId',
       isFeatureEnabledonAccount: 'accounts/isFeatureEnabledonAccount',
     }),
+    replyLockContext() {
+      if (this.isPrivate || !this.conversationId) return null;
+      const enabled = this.isFeatureEnabledonAccount(
+        this.accountId,
+        FEATURE_FLAGS.CONVERSATION_REPLY_LOCK
+      );
+      return enabled ? `${this.accountId}:${this.conversationId}` : null;
+    },
+    replyPayload() {
+      return this.getMessagePayload(this.message);
+    },
     isMacrosEnabled() {
       return this.isFeatureEnabledonAccount(
         this.accountId,
@@ -335,6 +350,12 @@ export default {
       return this.maxLength - this.message.length;
     },
     isReplyButtonDisabled() {
+      if (
+        this.replyLockContext &&
+        (this.replyLockWarning || this.checkingReplyLock)
+      ) {
+        return true;
+      }
       if (this.isEditorDisabled) return true;
       if (this.isATwitterInbox) return true;
       if (this.hasAttachments || this.hasRecordedAudio) return false;
@@ -595,6 +616,9 @@ export default {
         this.resetRecorderAndClearAttachments();
         this.isQuoteRemoved = false;
       }
+    },
+    replyLockContext() {
+      this.resetReplyLock();
     },
     message() {
       // Autosave the current message draft.
@@ -885,9 +909,21 @@ export default {
     hideContentTemplatesModal() {
       this.showContentTemplatesModal = false;
     },
-    confirmOnSendReply() {
-      if (this.isReplyButtonDisabled) {
-        return;
+    async confirmOnSendReply() {
+      if (this.isReplyButtonDisabled || this.showMentions) return;
+
+      if (this.replyLockContext) {
+        // Recheck on send, including attachment-only replies. A changed draft
+        // or conversation needs a new explicit send from the agent.
+        const draft = this.replyPayload;
+        const granted = await this.checkReplyLock(this.conversationId);
+        if (
+          !granted ||
+          draft !== this.replyPayload ||
+          this.isReplyButtonDisabled
+        ) {
+          return;
+        }
       }
       if (!this.showMentions) {
         const copilotAcceptedMessage = this.getCopilotAcceptedMessage();
@@ -907,9 +943,8 @@ export default {
             copilotAcceptedMessage
           );
         } else {
-          const messagePayload = this.getMessagePayload(this.message);
           this.sendMessage(
-            messagePayload,
+            this.replyPayload,
             this.message,
             copilotAcceptedMessage
           );
@@ -1010,14 +1045,21 @@ export default {
       editorMessage = '',
       copilotAcceptedMessage = null
     ) {
+      const accountId = this.accountId;
+      const draftKey = this.getDraftKey();
       try {
         await this.$store.dispatch(
           'createPendingMessageAndSend',
           messagePayload
         );
-        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
-        emitter.emit(BUS_EVENTS.MESSAGE_SENT);
-        this.removeFromDraft();
+        // Delivery can finish after the agent switched chats or began a new reply.
+        if (accountId !== this.accountId || draftKey !== this.getDraftKey())
+          return;
+        if (!this.hasMeaningfulEditorContent) {
+          emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
+          emitter.emit(BUS_EVENTS.MESSAGE_SENT);
+          this.removeFromDraft();
+        }
         this.sendMessageAnalyticsData(messagePayload.private, {
           editorMessage,
           copilotAcceptedMessage,
@@ -1109,6 +1151,16 @@ export default {
     hideEmojiPicker() {
       if (this.showEmojiPicker) {
         this.toggleEmojiPicker();
+      }
+    },
+    onReplyInput(value) {
+      this.message = value;
+      if (
+        this.replyLockContext &&
+        this.isFocused &&
+        this.hasMeaningfulEditorContent
+      ) {
+        this.checkReplyLock(this.conversationId, { heartbeat: true });
       }
     },
     onTypingOn() {
@@ -1397,7 +1449,25 @@ export default {
 </script>
 
 <template>
-  <ReplyBoxBanner :message="message" :is-on-private-note="isOnPrivateNote" />
+  <Banner
+    v-if="replyLockContext && replyLockWarning"
+    role="status"
+    color="amber"
+    :action-label="$t('CONVERSATION.REPLYBOX.CHECK_REPLY_LOCK')"
+    :is-loading="checkingReplyLock"
+    @action="checkReplyLock(conversationId)"
+  >
+    {{
+      replyLockWarning === 'conflict'
+        ? $t('CONVERSATION.REPLYBOX.REPLY_LOCKED')
+        : $t('CONVERSATION.REPLYBOX.REPLY_LOCK_UNAVAILABLE')
+    }}
+  </Banner>
+  <ReplyBoxBanner
+    v-else
+    :message="message"
+    :is-on-private-note="isOnPrivateNote"
+  />
   <DraftCollaboration
     v-if="accountId && conversationId && !isOnPrivateNote && canSendPublicReply"
     :key="conversationId"
@@ -1489,7 +1559,7 @@ export default {
         <WootMessageEditor
           v-else-if="!showAudioRecorderEditor"
           ref="messageEditor"
-          v-model="message"
+          :model-value="message"
           :conversation-id="conversationId"
           :editor-id="editorStateId"
           class="input popover-prosemirror-menu resizable-editor-split"
@@ -1506,6 +1576,7 @@ export default {
           allow-signature
           :channel-type="channelType"
           :medium="inbox.medium"
+          @update:model-value="onReplyInput"
           @typing-off="onTypingOff"
           @typing-on="onTypingOn"
           @focus="onFocus"

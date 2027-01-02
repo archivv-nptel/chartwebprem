@@ -238,6 +238,25 @@ describe('ForwardEmailPanel', () => {
     expect(actions.props('disableSendButton')).toBe(false);
   });
 
+  it('keeps a rejected forward open for review and retry', async () => {
+    const { wrapper, sendMessage } = mountPanel();
+    sendMessage.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'Another agent is replying' } },
+    });
+    await addRecipient(wrapper);
+    const actions = find(wrapper, 'ActionButtons');
+    await actions.vm.$emit('sendMessage');
+    expect(actions.props('disableSendButton')).toBe(true);
+    await flushPromises();
+
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(actions.props('disableSendButton')).toBe(false);
+    await actions.vm.$emit('sendMessage');
+    await flushPromises();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
   it('sends the note, the edited body and the kept attachments', async () => {
     const { wrapper, sendMessage } = mountPanel();
 
@@ -265,6 +284,7 @@ describe('ForwardEmailPanel', () => {
         thumbnail: 'https://cdn.example.com/agent.png',
       },
     });
+    await flushPromises();
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
