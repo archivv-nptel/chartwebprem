@@ -1,0 +1,22 @@
+{
+  "PANEL_F32": {
+    "WORKING": "Working\u2026",
+    "RELOAD": "Refresh",
+    "EMPTY": "No records yet.",
+    "REMOVE": "Remove",
+    "THREAD": "Conversation number",
+    "FAILED": "Request failed. Check the input and retry.",
+    "STALE": "The record or conversation changed. Refresh before retrying.",
+    "DENIED": "Access denied or record unavailable.",
+    "TITLE": "Extension permissions",
+    "ORIGIN": "Approved HTTPS origin",
+    "SLUG": "Extension identifier",
+    "CREATE": "Grant read access",
+    "DISABLE": "Revoke access",
+    "ENABLE": "Restore access",
+    "OPEN": "Open isolated widget",
+    "CLOSE": "Close widget",
+    "PRIORITY": "Also share ticket priority",
+    "BUDGET": "Widget read limit reached. Reopen the widget to continue."
+  }
+}
