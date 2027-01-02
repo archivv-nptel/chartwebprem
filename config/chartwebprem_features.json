@@ -303,7 +303,8 @@
     "id": "R21-F51",
     "label": "Revenue-Tier & Renewal-Aware SLA",
     "path": "revenue-sla-engine",
-    "alias": "r26-revenue-tier-renewal-aware-sla-engine"
+    "alias": "r26-revenue-tier-renewal-aware-sla-engine",
+    "operation": "revenue_sla_engine"
   },
   {
     "id": "R21-F52",
