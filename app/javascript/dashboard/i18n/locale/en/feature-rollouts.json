@@ -1,0 +1,18 @@
+{
+  "ROLLOUTS": {
+    "REFRESH": "Refresh",
+    "LOADING": "Loading…",
+    "DENIED": "Access denied or the requested item no longer exists.",
+    "CONFLICT": "The record changed. Refresh before trying again.",
+    "INVALID": "This R16 revision is malformed or its signature is invalid.",
+    "UNAVAILABLE": "The service is unavailable. Please retry.",
+    "TITLE": "Feature rollouts",
+    "SOURCE": "Signed R16 revision (JSON)",
+    "APPLY": "Apply signed revision",
+    "EMPTY": "No rollouts have been applied.",
+    "DISABLE": "Disable immediately",
+    "DISABLED": "Disabled",
+    "DETAIL": "Revision {revision} · {pct}% · {environment}",
+    "VARIANT": "Your assigned variant is {name}."
+  }
+}
