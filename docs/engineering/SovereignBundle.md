@@ -1,0 +1,18 @@
+# Offline service releases
+
+The administrator registers a signed manifest and confirms an action. Copy the resulting JSON plan to the isolated operator host. Return its signed receipt to the dashboard. Replaying an old receipt cannot complete another revision.
+
+Use CHARTWEBPREM_AIRGAP_ENABLED=true to enable writes and CHARTWEBPREM_AIRGAP_KEY_<account_id> from secret storage for each tenant. Provision the same secret on the operator host. Keep at least 32 random bytes per tenant. Disable the switch to stop new plans. Keep secrets outside the package.
+
+## Packaging and recovery
+
+Use ruby with the absolute path to script/sovereign_bundle.rb from the release directory. Set OFFLINE_TENANT to the numeric account ID. Put a self-contained chart.tgz, compose.yaml and transactional migrations.sql in this directory. Vendor chart dependencies and include database, cache and worker images in the signed set. Only use trusted manifests and isolated operator credentials. Disable external egress, chart dependency downloads and remote image pulls on the target.
+
+1. On the connected builder run the script with pack VERSION IMAGE... where every image ends with @sha256 and its exact digest. Copy the complete directory including images.tar and manifest.json to read-only storage. Verify the target with the verify subcommand. Register manifest.json in the dashboard.
+2. Quiesce writers. Configure PGDATABASE, standard PostgreSQL connection settings, a persistent private OFFLINE_STATE directory and OFFLINE_DRIVER set to compose or helm. Helm requires every node to be preloaded with the pinned images and imagePullPolicy Never. Configure health checks in the signed bundle.
+3. Compare the digest in the signed plan with the target, explicitly set OFFLINE_CONFIRM to that digest, then run execute PLAN.json. Only submit stdout as a receipt after a successful exit. The script creates a database snapshot before installing. Never discard it on error. Commands send their logs to stderr. The 90 second readiness timeout and the overall elapsed time are separate.
+4. For a confirmed rollback set OFFLINE_PREVIOUS to the previous signed release directory. Back up current data, stop writers and verify the restore target before executing the signed rollback plan. Restore requires CREATEDB, database ownership, and enough space for a second database. Stop database connections first. The operator restores to a clean staging database and exchanges names in a transaction, retaining the pre-rollback database under the name written to stderr. A failed restore leaves a private staging database for operator inspection. Use a dedicated PostgreSQL cluster with matching template encoding, database permissions and settings. Reconcile settings and revoke any unwanted default access before reopening traffic. On a partial failure keep traffic drained, manually reconcile database state and running images against the last trusted release before any retry. Do not submit a synthetic receipt.
+
+Production acceptance requires an isolated cold boot, upgrade and restore with actual workload checks, persistent volume backups, no egress and verified local image resolution.
+
+Keep OFFLINE_STATE private, per tenant and persistent across upgrades. Pin the target Docker or Kubernetes context and use an explicit PGDATABASE name. An install records the active release and signs the snapshot digest, prior release and target. Rollback requires that exact prior package and unmodified dump. Initial installs have no prior package and cannot use automated rollback. A failed transition leaves its revision marker for manual reconciliation. Never reuse state across clusters.

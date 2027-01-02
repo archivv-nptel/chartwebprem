@@ -1,0 +1,22 @@
+{
+  "AIRGAP_PANEL": {
+    "BUSY": "Working…",
+    "REFRESH": "Refresh",
+    "FAILED": "Check the request and retry. The service may be unavailable.",
+    "STALE": "This item changed. Refresh before retrying.",
+    "DENIED": "Access denied or item unavailable.",
+    "TITLE": "Offline releases",
+    "SUBMIT": "Verify release",
+    "EMPTY": "No registered releases.",
+    "MANIFEST": "Signed release manifest (JSON)",
+    "APPLY": "Prepare install or upgrade",
+    "ROLLBACK": "Prepare rollback",
+    "RECEIPT": "Signed receipt (JSON)",
+    "SUBMIT_RECEIPT": "Verify receipt",
+    "REMOVE": "Discard unused release",
+    "PLAN": "Transfer this signed plan to the offline operator",
+    "TIME": "Elapsed milliseconds",
+    "CONFIRM": "Confirm action",
+    "CANCEL": "Cancel"
+  }
+}
