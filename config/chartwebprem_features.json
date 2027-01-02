@@ -316,7 +316,8 @@
     "id": "R21-F53",
     "label": "Skills, Language & Capacity Routing",
     "path": "skills-routing-engine",
-    "alias": "skills-language-capacity-weighted-routing-engine"
+    "alias": "skills-language-capacity-weighted-routing-engine",
+    "operation": "skills_routing_engine"
   },
   {
     "id": "R21-F54",
