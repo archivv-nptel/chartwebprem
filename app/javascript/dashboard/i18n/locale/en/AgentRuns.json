@@ -1,0 +1,21 @@
+{
+  "AGENT_RUNS": {
+    "TITLE": "Conversation agent",
+    "ID": "Conversation number",
+    "GOAL": "Choose a plan",
+    "HANDOFF": "Inspect the public thread and add one private handoff note",
+    "REVIEW": "Inspect public message count and status",
+    "CREATE": "Prepare plan",
+    "APPROVE": "Approve these steps",
+    "STEP": "Run next step",
+    "REMOVE": "Cancel plan",
+    "RELOAD": "Refresh",
+    "WORKING": "Working…",
+    "EMPTY": "No plans yet.",
+    "DENIED": "Conversation unavailable.",
+    "STALE": "The conversation or plan changed. Refresh and prepare a new plan.",
+    "FAILED": "The tool is unavailable. Retry from this checkpoint.",
+    "COUNT": "Public messages",
+    "NOTE": "Private note ID"
+  }
+}

@@ -58,6 +58,10 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch4::F17StoragePartitions.new(repo: repo, account: account, actor_id: actor_id)
   end
 
+  def self.build_autonomous_agent(repo:, account:, user:)
+    Chartwebprem::Batch7::F35AutonomousAgent.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_rollouts(account:, user:, repo:)
     Chartwebprem::Batch5::F25FeatureFlags.new(account: account, user: user, repo: repo)
   end
