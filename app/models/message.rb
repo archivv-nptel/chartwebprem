@@ -237,7 +237,12 @@ class Message < ApplicationRecord
     MessageContentPresenter.new(self).webhook_content
   end
 
+  def resolution_follow_up?
+    template? && additional_attributes&.key?('resolution_follow_up')
+  end
+
   def email_notifiable_message?
+    return false if resolution_follow_up?
     return false if private?
     return false if %w[outgoing template].exclude?(message_type)
     return false if template? && %w[input_csat text].exclude?(content_type)
