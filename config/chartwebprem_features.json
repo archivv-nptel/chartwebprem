@@ -273,7 +273,8 @@
     "id": "R21-F46",
     "label": "Post-Resolution Follow-Up & Reopen Guard",
     "path": "reopen-guard",
-    "alias": "autonomous-post-resolution-follow-up-reopen-guard"
+    "alias": "autonomous-post-resolution-follow-up-reopen-guard",
+    "operation": "reopen_guard"
   },
   {
     "id": "R21-F47",

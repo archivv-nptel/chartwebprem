@@ -93,6 +93,11 @@ remove_orphan_conversations_job:
   class: 'Internal::RemoveOrphanConversationsJob'
   queue: housekeeping
 
+chartwebprem_recover_resolution_checks:
+  cron: '* * * * *'
+  class: 'Chartwebprem::DeliverFollowUpJob'
+  queue: scheduled_jobs
+
 refresh_chartwebprem_sla_clocks:
   cron: '* * * * *'
   class: 'Chartwebprem::RefreshSlaClocksJob'
