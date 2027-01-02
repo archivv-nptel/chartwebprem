@@ -1,0 +1,24 @@
+{
+  "PANEL_F33": {
+    "WORKING": "Working\u2026",
+    "RELOAD": "Refresh",
+    "EMPTY": "No records yet.",
+    "REMOVE": "Remove",
+    "THREAD": "Conversation number",
+    "FAILED": "Request failed. Check the input and retry.",
+    "STALE": "The record or conversation changed. Refresh before retrying.",
+    "DENIED": "Access denied or record unavailable.",
+    "TITLE": "Regional conversation exports",
+    "LOCALE": "Language",
+    "REGION": "Retention profile",
+    "CREATE": "Save profile",
+    "ENABLE": "Allow exports",
+    "DISABLE": "Withdraw export consent",
+    "SUBJECT": "Conversation label",
+    "THREAD_LABEL": "Thread label",
+    "VIEW": "Preview redacted conversation",
+    "DOWNLOAD": "Download redacted JSON",
+    "BACK": "Back to conversation",
+    "NO_PROFILE": "Enable an export profile to use this view."
+  }
+}

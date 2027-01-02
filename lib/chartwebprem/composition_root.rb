@@ -79,6 +79,10 @@ class Chartwebprem::CompositionRoot
     Chartwebprem::Batch5::F21EdgePerf.new(repo: repo, account: account, user: user)
   end
 
+  def self.build_i18n_compliance(repo:, account:, user:)
+    Chartwebprem::Batch7::F33I18nCompliance.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_sdk_grants(repo:, tenant_id:, actor_id:)
     Chartwebprem::Batch4::F16SdkGrants.new(repo: repo, tenant_id: tenant_id, actor_id: actor_id)
   end
