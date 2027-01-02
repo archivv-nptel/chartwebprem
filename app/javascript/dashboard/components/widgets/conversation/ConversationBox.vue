@@ -1,5 +1,6 @@
 <script>
 import { mapGetters } from 'vuex';
+import RegionalThread from 'dashboard/routes/dashboard/chartwebprem/RegionalThread.vue';
 import ConversationHeader from './ConversationHeader.vue';
 import DashboardAppFrame from '../DashboardApp/Frame.vue';
 import EmptyState from './EmptyState/EmptyState.vue';
@@ -7,6 +8,7 @@ import MessagesView from './MessagesView.vue';
 
 export default {
   components: {
+    RegionalThread,
     ConversationHeader,
     DashboardAppFrame,
     EmptyState,
@@ -32,7 +34,7 @@ export default {
     },
   },
   data() {
-    return { activeIndex: 0 };
+    return { activeIndex: 0, regional: false };
   },
   computed: {
     ...mapGetters({
@@ -70,6 +72,7 @@ export default {
       },
     },
     'currentChat.id'() {
+      this.regional = false;
       this.fetchLabels();
       this.activeIndex = 0;
     },
@@ -122,7 +125,28 @@ export default {
         is-compact
       />
     </woot-tabs>
-    <div v-show="!activeIndex" class="flex h-full min-h-0 m-0">
+    <button
+      v-if="
+        currentChat.id && !activeIndex && !regional && $route?.params?.accountId
+      "
+      type="button"
+      class="text-sm text-n-brand self-start px-4"
+      @click="regional = true"
+    >
+      {{ $t('PANEL_F33.VIEW') }}
+    </button>
+    <RegionalThread
+      v-if="
+        currentChat.id && !activeIndex && regional && $route?.params?.accountId
+      "
+      :account-id="$route.params.accountId"
+      :thread="currentChat.id"
+      :revision="
+        currentChat.last_activity_at || currentChat.messages?.length || 0
+      "
+      @close="regional = false"
+    />
+    <div v-show="!activeIndex && !regional" class="flex h-full min-h-0 m-0">
       <MessagesView
         v-if="currentChat.id"
         :inbox-id="inboxId"
