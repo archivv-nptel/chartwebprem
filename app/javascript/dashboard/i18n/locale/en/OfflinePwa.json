@@ -1,0 +1,23 @@
+{
+  "PANEL_F34": {
+    "WORKING": "Working\u2026",
+    "RELOAD": "Refresh",
+    "EMPTY": "No records yet.",
+    "REMOVE": "Remove",
+    "THREAD": "Conversation number",
+    "FAILED": "Request failed. Check the input and retry.",
+    "STALE": "The record or conversation changed. Refresh before retrying.",
+    "DENIED": "Access denied or record unavailable.",
+    "TITLE": "Offline replies",
+    "CREATE": "Register this device",
+    "DISABLE": "Disable alerts in this browser",
+    "ENABLE": "Enable browser alerts",
+    "LAST": "Last message ID (0 for an empty thread)",
+    "TEXT": "Reply",
+    "QUEUE": "Save encrypted reply",
+    "SEND": "Send queued reply",
+    "CLEAR": "Discard queued reply",
+    "SENT": "Reply delivered",
+    "KEEP": "Recover an encrypted reply after reconnecting. Check the conversation before sending. Signing out clears pending replies."
+  }
+}

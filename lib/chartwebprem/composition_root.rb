@@ -109,6 +109,10 @@ class Chartwebprem::CompositionRoot
     build_email_edge(repo: repo, account: account, user: user, relay: relay)
   end
 
+  def self.build_offline_pwa(repo:, account:, user:)
+    Chartwebprem::Batch7::F34OfflinePwa.new(repo: repo, account: account, user: user)
+  end
+
   def self.build_onboarding(account:, user:)
     importer = Chartwebprem::Batch4::F19OnboardingImporter
     repo = Chartwebprem::Persistence::DomainRepository.new(account: account, user: user, feature: importer::FEATURE_ID,
