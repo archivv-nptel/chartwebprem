@@ -7,8 +7,12 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def create
     user = Current.user || @resource
-    mb = Messages::MessageBuilder.new(user, @conversation, params)
-    @message = mb.perform
+    builder = Messages::MessageBuilder.new(user, @conversation, params)
+    @message = reply_lock_enabled? && builder.public_reply? ? create_locked_reply(builder) : builder.perform
+  rescue Conversations::ReplySend::Conflict
+    render json: { code: 'reply_key_conflict' }, status: :conflict
+  rescue Conversations::ReplySend::InvalidKey
+    render json: { code: 'invalid_reply_key' }, status: :bad_request
   rescue StandardError => e
     render_could_not_create_error(e.message)
   end
@@ -28,7 +32,8 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
   end
 
   def retry
-    return if message.blank?
+    return unless message.failed?
+    return if reply_lock_enabled? && !message.private? && !claim_reply_lock
 
     ::SendReplyJob.perform_later(message.id) if claim_message_retry
   rescue StandardError => e
@@ -54,6 +59,18 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
   end
 
   private
+
+  def create_locked_reply(builder)
+    key = request.headers['Idempotency-Key'] || params[:echo_id]
+    if key.nil?
+      return unless claim_reply_lock
+
+      return builder.perform
+    end
+
+    send_request = Conversations::ReplySend.new(@conversation, Current.user, key, request.query_parameters.merge(request.request_parameters))
+    send_request.perform { builder.perform if claim_reply_lock }
+  end
 
   def translation_provider
     'google_translate'

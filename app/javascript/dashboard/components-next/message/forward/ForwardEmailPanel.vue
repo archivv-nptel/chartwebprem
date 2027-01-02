@@ -92,6 +92,7 @@ const attachmentName = ({ dataUrl }) => {
 };
 
 const state = reactive({
+  sending: false,
   toEmails: [],
   ccEmails: [],
   bccEmails: [],
@@ -186,9 +187,9 @@ const onRemoveSignature = signature => {
   state.message = removeSignature(state.message, signature, INBOX_TYPES.EMAIL);
 };
 
-const canSend = computed(() => state.toEmails.length > 0);
+const canSend = computed(() => !state.sending && state.toEmails.length > 0);
 
-const forwardEmail = () => {
+const forwardEmail = async () => {
   if (!canSend.value) return;
 
   const body = bodyRef.value.getContent();
@@ -202,7 +203,7 @@ const forwardEmail = () => {
     file => !file.forwardedAttachmentId
   );
 
-  store.dispatch('createPendingMessageAndSend', {
+  const payload = {
     conversationId: conversationId.value,
     message: [note, body.text].filter(Boolean).join('\n\n'),
     emailHtmlContent: `${noteHtml}${body.html}`,
@@ -223,8 +224,17 @@ const forwardEmail = () => {
       name: currentUser.value.name,
       thumbnail: currentUser.value.avatar_url,
     },
-  });
-  emit('close');
+  };
+
+  state.sending = true;
+  try {
+    await store.dispatch('createPendingMessageAndSend', payload);
+    emit('close');
+  } catch (error) {
+    useAlert(error.response?.data?.error || t('CONVERSATION.MESSAGE_ERROR'));
+  } finally {
+    state.sending = false;
+  }
 };
 </script>
 

@@ -910,6 +910,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "ticket_id"], name: "idx_cw_collision_lock_tenant_ticket"
+    t.index ["tenant_id", "ticket_id"], name: "unique_reply_lease", unique: true
   end
 
   create_table "chartwebprem_comms_delivery_log", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -932,6 +933,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "release_version"], name: "idx_cw_deploy_meta_tenant_version"
+  end
+
+  create_table "chartwebprem_draft_revisions", force: :cascade do |t|
+    t.integer "tenant_id", null: false
+    t.integer "conversation_id", null: false
+    t.integer "actor_id", null: false
+    t.string "digest", limit: 64, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "conversation_id", "id"], name: "index_draft_revisions_for_conversation"
   end
 
   create_table "chartwebprem_ecosystem_federation_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1126,6 +1137,21 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id", "ticket_id"], name: "idx_cw_reopen_guard_tenant_ticket"
+  end
+
+  create_table "chartwebprem_reply_send_receipts", force: :cascade do |t|
+    t.integer "account_id", null: false
+    t.integer "conversation_id", null: false
+    t.integer "user_id", null: false
+    t.integer "message_id", null: false
+    t.string "request_key", limit: 128, null: false
+    t.string "payload_sha256", limit: 64, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "conversation_id", "user_id", "request_key"], name: "unique_chartwebprem_send_request", unique: true
+    t.index ["conversation_id"], name: "index_chartwebprem_reply_send_receipts_on_conversation_id"
+    t.index ["message_id"], name: "index_chartwebprem_reply_send_receipts_on_message_id", unique: true
+    t.index ["user_id"], name: "index_chartwebprem_reply_send_receipts_on_user_id"
   end
 
   create_table "chartwebprem_revenue_sla_policies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2423,6 +2449,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
   add_foreign_key "chartwebprem_collision_locks", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_comms_delivery_log", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_deployment_release_meta", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_draft_revisions", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_draft_revisions", "conversations", on_delete: :cascade
   add_foreign_key "chartwebprem_ecosystem_federation_links", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_enterprise_scim_sync", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_experiment_assignments", "accounts", column: "tenant_id", on_delete: :cascade
@@ -2442,6 +2470,10 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_214701) do
   add_foreign_key "chartwebprem_rebac_policies", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_regional_shard_directory", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_reopen_guards", "accounts", column: "tenant_id", on_delete: :cascade
+  add_foreign_key "chartwebprem_reply_send_receipts", "accounts", on_delete: :cascade
+  add_foreign_key "chartwebprem_reply_send_receipts", "conversations", on_delete: :cascade
+  add_foreign_key "chartwebprem_reply_send_receipts", "messages", on_delete: :cascade
+  add_foreign_key "chartwebprem_reply_send_receipts", "users", on_delete: :cascade
   add_foreign_key "chartwebprem_revenue_sla_policies", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_sdk_credentials", "accounts", column: "tenant_id", on_delete: :cascade
   add_foreign_key "chartwebprem_sdk_credentials", "chartwebprem_feature_states", column: "state_id", on_delete: :cascade

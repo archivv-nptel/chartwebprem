@@ -327,6 +327,9 @@
       "WHATSAPP_TEMPLATES": "Whatsapp Templates"
     },
     "REPLYBOX": {
+      "REPLY_LOCKED": "Another agent is replying. You can keep editing or add a private note. Check the conversation before sending.",
+      "REPLY_LOCK_UNAVAILABLE": "Could not check if another agent is replying. Your draft is still here.",
+      "CHECK_REPLY_LOCK": "Check again",
       "REPLY": "Reply",
       "PRIVATE_NOTE": "Private Note",
       "SEND": "Send",

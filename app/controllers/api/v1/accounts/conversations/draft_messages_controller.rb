@@ -7,11 +7,18 @@ class Api::V1::Accounts::Conversations::DraftMessagesController < Api::V1::Accou
   end
 
   def update
-    Redis::Alfred.set(draft_redis_key, draft_message_params)
+    draft = draft_message_params
+    if reply_lock_enabled?
+      return head :bad_request unless draft.is_a?(String) && draft.bytesize <= 64.kilobytes
+      return unless claim_reply_lock(draft: draft)
+    end
+    Redis::Alfred.set(draft_redis_key, draft)
     head :ok
   end
 
   def destroy
+    return if reply_lock_enabled? && !claim_reply_lock(draft: '')
+
     Redis::Alfred.delete(draft_redis_key)
     head :ok
   end
